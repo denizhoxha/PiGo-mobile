@@ -40,7 +40,9 @@ final class ComposerTextViewTests: XCTestCase {
             return nil
         }
         let field = try XCTUnwrap(find(window))
-        field.becomeFirstResponder()
+        // Precondition, not decoration: without focus the dismissal assertions below pass
+        // even if the dismissal is a no-op.
+        XCTAssertTrue(field.becomeFirstResponder(), "the field takes focus")
         return (window, field)
     }
 
