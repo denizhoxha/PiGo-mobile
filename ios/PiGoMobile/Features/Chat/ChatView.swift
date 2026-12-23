@@ -15,6 +15,9 @@ struct ChatView: View {
     /// A programmatic scrollTo is in flight: while it moves the `bottomAnchor` id, that
     /// churn must not be mistaken for content drift (re-entry guard).
     @State private var pullingToBottom = false
+    /// Cancels the pending `pullingToBottom` reset: overlapping pulls debounce the window
+    /// instead of stacking fire-and-forget timers that reopen it mid-stream.
+    @State private var pullWindowReset: Task<Void, Never>?
     /// The row id sitting at the scroll view's bottom anchor — the ground truth for
     /// "am I at the latest message". "bottom" means yes, anything else means no.
     @State private var bottomAnchor: String? = "bottom"
@@ -35,17 +38,27 @@ struct ChatView: View {
     /// Streaming, or waiting to retry after a provider error (still stoppable).
     private var isWorking: Bool { session?.status == .streaming || transcript.retry != nil }
 
-    /// Programmatic scroll to the bottom. `pullingToBottom` marks the window in which our own
-    /// scroll moves the `bottomAnchor` id, so `onChange(of: bottomAnchor)` doesn't mistake
-    /// that churn for content drift and fire another scroll.
+    /// Programmatic scroll to the bottom. `.scrollPosition(id:)` owns the position, so the
+    /// binding is what actually moves the view — setting it to the sentinel is the scroll.
+    /// `proxy.scrollTo` stays as the correction for the open-at-latest path, where the binding
+    /// is already "bottom" and only the proxy can settle the lazy sentinel; when both fire in
+    /// the same tick the binding wins and the proxy scroll to the same target is a harmless
+    /// duplicate. `pullingToBottom` marks the window in which our own scroll moves the
+    /// `bottomAnchor` id, so `onChange(of: bottomAnchor)` doesn't mistake that churn for
+    /// content drift and fire another scroll.
     private func pullToBottom(_ proxy: ScrollViewProxy, animated: Bool = false) {
         pullingToBottom = true
+        pullWindowReset?.cancel()
+        pullWindowReset = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled { pullingToBottom = false }
+        }
         if animated {
-            withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+            withAnimation { bottomAnchor = "bottom"; proxy.scrollTo("bottom", anchor: .bottom) }
         } else {
+            bottomAnchor = "bottom"
             proxy.scrollTo("bottom", anchor: .bottom)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { pullingToBottom = false }
     }
 
     var body: some View {
@@ -98,6 +111,9 @@ struct ChatView: View {
                 .scrollTargetLayout()
             }
             .environment(\.displayPrefs, prefs)
+            // UI tests target the transcript scroll view by this id (the composer's
+            // UITextView also exposes scroll-view traits).
+            .accessibilityIdentifier("transcript")
             .scrollDismissesKeyboard(.interactively)
             // Issue #5: tapping the transcript — not only dragging it away — gives the
             // composer up and hides the keyboard. The innermost gesture wins, so the row
@@ -113,11 +129,30 @@ struct ChatView: View {
             // scrollTo("bottom") to the lazy sentinel is reliable here because the binding is
             // seeded to "bottom": scrollPosition keeps that id anchored to the bottom as the
             // lazy rows materialize, so the view opens at the latest message even before the
-            // sentinel exists. The explicit scrollTo calls are corrections, and the
-            // bottomAnchor onChange below re-asserts if anything still drifts.
+            // sentinel exists. The explicit scrollTo calls are corrections — every one of them
+            // yields to a real gesture (issue #6) — and the bottomAnchor onChange below
+            // re-asserts if anything still drifts.
             .scrollPosition(id: $bottomAnchor, anchor: .bottom)
             .userDragTracking { moving in
                 userScrolling = moving
+                if moving {
+                    // A real gesture: the user owns the viewport now. Release the
+                    // auto-follow immediately instead of waiting for the anchor id to
+                    // change — streaming deltas arrive every 30–90 ms and each one
+                    // would yank the view back mid-drag (issue #6).
+                    followBottom = false
+                } else if bottomAnchor == "bottom" {
+                    // The gesture ended with the latest message still anchored (e.g. a
+                    // rubber-band nudge at the bottom): resume following.
+                    followBottom = true
+                }
+                // Three ways a gesture settles: (a) back at the sentinel — the branch above
+                // resumes following; (b) past a row, a flick away whose deceleration ends
+                // there — followBottom stays false and the arrow offers the bottom; (c) at
+                // the sentinel but the binding has not settled yet — the branch above misses
+                // and `onChange(of: bottomAnchor)` resumes when the binding lands on "bottom".
+                // (a) and (c) verified by hand on the simulator: a small up-swipe at the bottom
+                // edge and a nudge back to the bottom both resume following.
             }
             // The id at the bottom anchor is the ground truth for "at the latest": it
             // tracks real scrolls, unlike the sentinel's appear/disappear.
@@ -125,11 +160,13 @@ struct ChatView: View {
                 if id == "bottom" {
                     followBottom = true
                     nearBottom = true
+                } else if userScrolling {
+                    // The user scrolled away on purpose. Checked before the pull-window
+                    // guard below: a real gesture must never be mistaken for our own
+                    // scroll, however recently one ran (issue #6).
+                    followBottom = false
                 } else if pullingToBottom {
                     // Our own scroll is animating; its anchor churn is not signal.
-                } else if userScrolling {
-                    // The user scrolled away on purpose.
-                    followBottom = false
                 } else if followBottom {
                     // Content moved the bottom out from under us without a gesture;
                     // pull back to it instead of staying stuck mid-transcript.
@@ -138,7 +175,9 @@ struct ChatView: View {
             }
             .onChange(of: transcript.items.last) { _, _ in
                 nearBottom = followBottom
-                if followBottom { pullToBottom(proxy) }
+                // Never fight an active gesture (issue #6): the pull runs only while
+                // the view is free.
+                if followBottom, !userScrolling { pullToBottom(proxy) }
             }
             // The whole replay has arrived; make sure the final position stuck.
             .onChange(of: store.replayed.contains(sessionId)) { _, replayed in
@@ -147,8 +186,9 @@ struct ChatView: View {
             }
             // When a turn ends its thought folds and the content gets shorter; keep the
             // latest message on screen instead of leaving the view in empty space.
+            // A gesture in flight keeps the viewport it chose (issue #6).
             .onChange(of: isWorking) { _, working in
-                if !working, followBottom || nearBottom {
+                if !working, (followBottom || nearBottom), !userScrolling {
                     pullToBottom(proxy)
                 }
             }
