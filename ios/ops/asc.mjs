@@ -334,8 +334,10 @@ async function production(appId, version, buildNo, submit) {
   if (opt("replace-in-review") === true && await withdrawWaiting(appId)) out("WITHDRAWN", "previous version taken out of review");
   await ensurePricingAndAvailability(appId);
   await ensureTerritories(appId);
-  await ensureAppInfo(appId);
+  // Version first: a released app's appInfo is locked and patching it 409s;
+  // creating the editable version brings the editable appInfo ensureAppInfo needs.
   const { v, first } = await ensureVersion(appId, version);
+  await ensureAppInfo(appId);
 
   log(`attaching build ${version} (${buildNo})`);
   await patch(`/v1/appStoreVersions/${v.id}/relationships/build`, rel("builds", b.id));
