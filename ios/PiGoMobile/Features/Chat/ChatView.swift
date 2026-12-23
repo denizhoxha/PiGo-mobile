@@ -99,6 +99,11 @@ struct ChatView: View {
             }
             .environment(\.displayPrefs, prefs)
             .scrollDismissesKeyboard(.interactively)
+            // Issue #5: tapping the transcript — not only dragging it away — gives the
+            // composer up and hides the keyboard. The innermost gesture wins, so the row
+            // buttons (Send again, retry, thought toggles, links) keep their taps.
+            .contentShape(Rectangle())
+            .onTapGesture { Keyboard.dismiss() }
             // No defaultScrollAnchor(.bottom): re-anchoring a LazyVStack whose unmaterialized
             // rows only have estimated sizes lands the viewport in blank space or short of
             // the bottom while the transcript grows (issue #4).

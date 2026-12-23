@@ -21,7 +21,16 @@ final class ComposerTextViewTests: XCTestCase {
     }
 
     private func host(_ box: Box) throws -> (UIWindow, ReturnAwareTextView) {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        // Attach to the host app's window scene when there is one: a window outside any scene
+        // can never become key, and sendAction(to: nil) then walks the wrong responder chain.
+        let scene = UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene
+        let window: UIWindow
+        if let scene {
+            window = UIWindow(windowScene: scene)
+        } else {
+            window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        }
+        window.frame = CGRect(x: 0, y: 0, width: 400, height: 200)
         window.rootViewController = UIHostingController(rootView: Harness(box: box))
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
@@ -73,5 +82,35 @@ final class ComposerTextViewTests: XCTestCase {
         XCTAssertFalse(field.handleReturnKey(.command))
         XCTAssertTrue(box.sent.isEmpty)
         _ = window
+    }
+
+    /// Issue #5: the Done button on the keyboard accessory gives up focus.
+    func testDoneButtonResignsFirstResponder() throws {
+        let box = Box()
+        let (window, field) = try host(box)
+        let done = try XCTUnwrap(findButton(in: field.inputAccessoryView), "accessory carries a Done button")
+        XCTAssertEqual(done.title(for: .normal), "Done")
+        done.sendActions(for: .touchUpInside)
+        settle()
+        XCTAssertFalse(field.isFirstResponder, "Done dismisses the field")
+        _ = window
+    }
+
+    /// The transcript's tap-to-dismiss gesture calls Keyboard.dismiss(), which sends
+    /// `resignFirstResponder` up the responder chain; that action has to reach the field.
+    func testKeyboardDismissActionReachesTheFocusedField() throws {
+        let box = Box()
+        let (window, field) = try host(box)
+        Keyboard.dismiss()
+        settle()
+        XCTAssertFalse(field.isFirstResponder, "the responder-chain action dismisses the field")
+        _ = window
+    }
+
+    private func findButton(in v: UIView?) -> UIButton? {
+        guard let v else { return nil }
+        if let b = v as? UIButton { return b }
+        for s in v.subviews { if let b = findButton(in: s) { return b } }
+        return nil
     }
 }
