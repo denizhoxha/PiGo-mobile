@@ -55,6 +55,21 @@ Before pushing a change under `ios/`, verify it on the simulator with the `xcode
 If the `xcode` tools are missing in a session, `/reload` (or a new session) picks them up;
 until then fall back to the `xcodebuild test` command above before pushing.
 
+## Finishing a task: the PR ceremony
+
+Every bugfix or implementation task ends with a pull request — a local commit on `main`
+is never the finish line:
+
+1. Verify on the simulator first (previous section); never push an untested change.
+2. Branch from an up-to-date `main`: `git switch -c fix/<slug>` (or `feat/<slug>`).
+   If work already landed on local `main`, move it onto the branch (`git switch -c <branch>`,
+   then `git branch -f main origin/main`).
+3. Commit only the files the task touched, with a message that references the issue.
+4. `git push -u origin <branch>`
+5. `gh pr create --base main` — body: problem, fix, tests run, and caveats (e.g. what the
+   headless simulator cannot show). The body carries `Fixes #<n>` so merging closes the
+   issue. Report the PR URL back to the user.
+
 ## Layout
 
 - `ios/PiGoMobile/App/` — app entry point
