@@ -9,6 +9,12 @@ struct ChatView: View {
     /// The user was at the latest message when the turn ended (sentinel may be off screen
     /// for a moment while the folding thought shortens the content).
     @State private var nearBottom = true
+    /// A real gesture is moving the scroll view. The only way the bottom sentinel may
+    /// leave the viewport without the position being broken.
+    @State private var userScrolling = false
+    /// The row id sitting at the scroll view's bottom anchor — the ground truth for
+    /// "am I at the latest message". "bottom" means yes, anything else means no.
+    @State private var bottomAnchor: String? = "bottom"
     @State private var renaming = false
     @State private var newName = ""
     @State private var confirmAbort = false
@@ -63,22 +69,52 @@ struct ChatView: View {
                     if isWorking, !Self.thoughtStreaming(rows, prefs: prefs) {
                         WorkingIndicator(label: workingLabel)
                     }
+                    // The scroll-to-bottom target. Deliberately not an "am I at the
+                    // bottom" signal: lazy rows stay materialized just off screen, so
+                    // appear/disappear miss real scrolls. bottomAnchor tracks us instead.
                     Color.clear.frame(height: 1).id("bottom")
-                        .onAppear { followBottom = true; nearBottom = true }
-                        .onDisappear { followBottom = false }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
+                .scrollTargetLayout()
             }
             .environment(\.displayPrefs, prefs)
             .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(.bottom)
+            // No defaultScrollAnchor(.bottom): re-anchoring a LazyVStack whose unmaterialized
+            // rows only have estimated sizes lands the viewport in blank space or short of
+            // the bottom while the transcript grows (issue #4). Position is set explicitly.
+            .scrollPosition(id: $bottomAnchor, anchor: .bottom)
+            .userDragTracking { moving in
+                userScrolling = moving
+            }
+            // The id at the bottom anchor is the ground truth for "at the latest": it
+            // tracks real scrolls, unlike the sentinel's appear/disappear.
+            .onChange(of: bottomAnchor) { _, id in
+                if id == "bottom" {
+                    followBottom = true
+                    nearBottom = true
+                } else if !userScrolling {
+                    // Content moved the bottom out from under us without a gesture;
+                    // pull back to it instead of staying stuck mid-transcript.
+                    if followBottom {
+                        DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) }
+                    }
+                } else {
+                    // The user scrolled away on purpose.
+                    followBottom = false
+                }
+            }
             .onChange(of: transcript.items.last) { _, _ in
                 nearBottom = followBottom
                 if followBottom { proxy.scrollTo("bottom", anchor: .bottom) }
+            }
+            // The whole replay has arrived; make sure the final position stuck.
+            .onChange(of: store.replayed.contains(sessionId)) { _, replayed in
+                guard replayed, followBottom else { return }
+                DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) }
             }
             // When a turn ends its thought folds and the content gets shorter; keep the
             // latest message on screen instead of leaving the view in empty space.
@@ -106,6 +142,13 @@ struct ChatView: View {
                 }
             }
             .animation(.snappy(duration: 0.2), value: followBottom)
+            .onAppear {
+                // Re-opening a session whose transcript is already cached: settle at the
+                // latest message explicitly instead of relying on a scroll anchor.
+                if !transcript.items.isEmpty {
+                    DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) }
+                }
+            }
         }
         .background(Theme.background.ignoresSafeArea())
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -435,5 +478,28 @@ extension View {
     /// iPad: a page-sized sheet, so a long options list and its preview both fit.
     @ViewBuilder func pageSizedSheet() -> some View {
         if #available(iOS 18.0, *) { presentationSizing(.page) } else { self }
+    }
+
+    /// Reports while the user drags the scroll view (not programmatic scrolls), so the
+    /// chat can tell "I scrolled away" from "content moved the bottom out from under me".
+    @ViewBuilder func userDragTracking(_ onChange: @escaping (Bool) -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            onScrollPhaseChange { _, phase in
+                onChange(phase == .interacting || phase == .decelerating)
+            }
+        } else {
+            // iOS 17 has no scroll-phase API; a simultaneous drag sees the same pans
+            // without taking the scroll view's gesture away from it.
+            simultaneousGesture(DragGesture(minimumDistance: 24)
+                .onChanged { _ in onChange(true) }
+                .onEnded { _ in
+                    // Momentum keeps moving the content after the finger lifts; give
+                    // it a beat before treating the view as gesture-free again.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(600))
+                        onChange(false)
+                    }
+                })
+        }
     }
 }

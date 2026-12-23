@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// Drives the real app (demo mode, no server) through a streaming reply and checks what a
 /// person would see at each moment. Run by `ios/ops/05-release.sh` on iPhone and iPad.
@@ -124,21 +125,65 @@ final class StreamingUITests: XCTestCase {
 
 
     /// The token pill under the title sits on a solid band: chat text scrolled beneath it is
-    /// covered, never drawn through it (seen in the 1.0.6 store screenshots).
+    /// covered, never drawn through it (seen in the 1.0.6 store screenshots). Once the chat is
+    /// bottom-anchored (issue #4) rows resting under the band are normal, and `isHittable` can't
+    /// tell "hidden behind the opaque band" from "drawn on top of it" — so the check is pixel
+    /// based: the band's side margins must stay the plain background colour. Glyphs of any row
+    /// scrolled beneath would show through as bright deviations if the band were ever not opaque.
     func testTokenStripCoversTextScrolledUnderIt() {
         let strip = app.descendants(matching: .any)["token-stats"].firstMatch
         XCTAssertTrue(strip.waitForExistence(timeout: 10))
         sleep(1)
         let band = strip.frame
-        let underneath = app.staticTexts.allElementsBoundByIndex.filter { el in
-            guard let snap = try? el.snapshot(), snap.identifier != "token-stats" else { return false }
-            // Text centred under the band (half-hidden rows at its edge are normal scrolling).
-            return band.contains(CGPoint(x: snap.frame.midX, y: snap.frame.midY))
+        XCTAssertGreaterThan(band.height, 10, "the token strip has a band")
+        guard let png = XCUIScreen.main.screenshot().image.pngData(),
+              let src = CGImageSourceCreateWithData(png as CFData, nil),
+              let full = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+            XCTFail("could not take and decode a simulator screenshot")
+            return
         }
-        for el in underneath {
-            XCTAssertFalse(el.isHittable, "'\(el.label)' shows through the token strip")
+        let w = full.width
+        let scale = Double(w) / Double(app.windows.firstMatch.frame.width)
+        guard scale > 1 else { XCTFail("screenshot is not hi-res: \(w)px wide"); return }
+        // Side margins only — the middle of the band is the pill's material capsule. ImageIO
+        // crops use a top-left origin, so the band's rect maps onto the screenshot directly.
+        let y0 = Int((band.minY + 4) * scale)
+        let y1 = Int((band.maxY - 4) * scale)
+        guard y1 > y0 else { XCTFail("band too thin to scan"); return }
+        let margins = [CGRect(x: 3, y: y0, width: Int(0.28 * Double(w)) - 3, height: y1 - y0),
+                       CGRect(x: Int(0.72 * Double(w)), y: y0,
+                              width: w - Int(0.72 * Double(w)) - 3, height: y1 - y0)]
+        var offenders = 0
+        for rect in margins {
+            guard let crop = full.cropping(to: rect) else { XCTFail("could not crop the band margins"); return }
+            let cw = crop.width, ch = crop.height
+            let ctx = CGContext(data: nil, width: cw, height: ch, bitsPerComponent: 8, bytesPerRow: cw * 4,
+                                space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            ctx?.draw(crop, in: CGRect(x: 0, y: 0, width: cw, height: ch))
+            guard let ctx, let buf = ctx.data?.bindMemory(to: UInt8.self, capacity: ctx.bytesPerRow * ch) else {
+                XCTFail("could not read screenshot pixels")
+                return
+            }
+            // Orientation-independent: every pixel is compared with the crop's own first one,
+            // so a flipped buffer cannot fake a pass — and the margins carry no features, so
+            // flipping cannot fake a failure either. Glyphs showing through would deviate.
+            let r0 = Double(buf[0]), g0 = Double(buf[1]), b0 = Double(buf[2])
+            scan: for row in 0 ..< ch {
+                for x in 0 ..< cw {
+                    let i = row * ctx.bytesPerRow + x * 4
+                    let d = max(abs(Double(buf[i]) - r0), abs(Double(buf[i + 1]) - g0),
+                                abs(Double(buf[i + 2]) - b0)) / 255
+                    if d > 0.08 { offenders += 1; if offenders > 3 { break scan } }
+                }
+            }
+            if offenders > 3 { break }
         }
+        XCTAssertEqual(offenders, 0,
+                       "\(offenders) non-background pixels in the token strip's margins — text shows through the band")
     }
+
+
 
 
     /// "Remove from sidebar" really removes a folder that still has live sessions, and
