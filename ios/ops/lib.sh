@@ -17,7 +17,6 @@ FORK="${PI_FORK:-denizhoxha/PiGo-mobile}"
 UPSTREAM_REPO="${PI_UPSTREAM:-BlackBeltTechnology/pi-agent-dashboard}"   # the server the app talks to
 APP_BRANCH="main"           # PiGo Mobile — the default branch
 TAG_PREFIX="mobile-v"
-TEAM_ID="${PI_TEAM_ID:-}"             # Apple Developer team — set PI_TEAM_ID in ~/.appstoreconnect/pigo.env
 
 REPO="$(git rev-parse --show-toplevel)"
 OPS="$REPO/ios/ops"
@@ -29,6 +28,8 @@ mkdir -p "$OUT" "$WORK"
 # App Store Connect API credentials + review contact — kept outside the repo.
 ASC_ENV="${PI_ASC_ENV:-$HOME/.appstoreconnect/pigo.env}"
 if [ -f "$ASC_ENV" ]; then set -a; . "$ASC_ENV"; set +a; fi
+# after sourcing pigo.env, so PI_TEAM_ID from it is visible here
+TEAM_ID="${PI_TEAM_ID:-}"             # Apple Developer team — set PI_TEAM_ID in ~/.appstoreconnect/pigo.env
 RELEASE_ENV="$OUT/release.env"   # written by 05-release.sh, read by 06/07
 
 say()  { printf '\033[1m==> %s\033[0m\n' "$*"; }
