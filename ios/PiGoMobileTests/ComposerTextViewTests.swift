@@ -98,12 +98,12 @@ final class ComposerTextViewTests: XCTestCase {
         _ = window
     }
 
-    /// The transcript's tap-to-dismiss gesture calls Keyboard.dismiss(), which sends
+    /// The transcript's tap-to-dismiss gesture calls ComposerKeyboard.dismiss(), which sends
     /// `resignFirstResponder` up the responder chain; that action has to reach the field.
     func testKeyboardDismissActionReachesTheFocusedField() throws {
         let box = Box()
         let (window, field) = try host(box)
-        Keyboard.dismiss()
+        ComposerKeyboard.dismiss()
         settle()
         XCTAssertFalse(field.isFirstResponder, "the responder-chain action dismisses the field")
         _ = window

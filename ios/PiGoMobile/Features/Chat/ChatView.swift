@@ -105,7 +105,7 @@ struct ChatView: View {
             // UI tests exercise them. Inline links are not exercised (the demo transcript
             // has none).
             .contentShape(Rectangle())
-            .onTapGesture { Keyboard.dismiss() }
+            .onTapGesture { ComposerKeyboard.dismiss() }
             // No defaultScrollAnchor(.bottom): re-anchoring a LazyVStack whose unmaterialized
             // rows only have estimated sizes lands the viewport in blank space or short of
             // the bottom while the transcript grows (issue #4).

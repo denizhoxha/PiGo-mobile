@@ -93,8 +93,9 @@ final class ReturnAwareTextView: UITextView {
     func updatePlaceholder() { placeholderLabel.isHidden = !text.isEmpty }
 
     /// The keyboard accessory with a Done button: the standard way to give up focus and hide
-    /// the keyboard (issue #5). The on-screen Return inserts a line by design and dragging the
-    /// transcript away was the only dismissal path, so this control was missing.
+    /// the keyboard (issue #5). The on-screen Return inserts a line by design — in the smart and
+    /// the plain composer alike — so Done is the only on-keyboard dismissal in either mode;
+    /// installing it for every composer is deliberate, not a side effect.
     func installDoneAccessory() {
         let bar = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: 44))
         let done = UIButton(type: .system)
@@ -159,7 +160,7 @@ final class ReturnAwareTextView: UITextView {
 /// Gives up the focus of whichever text field is first responder, by sending
 /// `resignFirstResponder` up the responder chain — the SwiftUI-side counterpart of
 /// `UIView.endEditing(true)`. Used by the transcript's tap-to-dismiss (issue #5).
-enum Keyboard {
+enum ComposerKeyboard {
     static func dismiss() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
                                         to: nil, from: nil, for: nil)
