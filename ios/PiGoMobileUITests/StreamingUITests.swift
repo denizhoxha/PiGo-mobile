@@ -137,6 +137,44 @@ final class StreamingUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["thought-body"].exists)
     }
 
+    /// Issue #6: scrolling up while the reply streams must move the transcript and keep it
+    /// there — the streaming deltas must not yank the view back to the bottom. The view stays
+    /// put until the scroll-to-latest arrow asks for the bottom again. The reply streams at a
+    /// quarter speed (-PiDemoStreamRate) so the swipe lands well inside the turn: every
+    /// automation call costs seconds, which is why the issue could not be reproduced at pace.
+    func testScrollingUpMidStreamStaysPutUntilUserAsksForTheBottom() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-PiDemo", "-PiOpen", "demo-dark-mode", "-PiDemoStreamRate", "4"]
+        app.launch()
+
+        let composer = app.textViews["composer"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 10), "composer")
+        composer.tap()
+        composer.typeText("Tell me about this project")
+        app.buttons["send"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The user wants'"))
+            .firstMatch.waitForExistence(timeout: 20), "the reply is streaming")
+
+        // Swipe the transcript toward the older content (finger moves down).
+        let transcript = app.scrollViews["transcript"]
+        XCTAssertTrue(transcript.waitForExistence(timeout: 5), "transcript scroll view")
+        transcript.swipeDown()
+        let latest = app.buttons["Scroll to latest"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 5),
+                      "swiping away mid-turn releases the bottom anchor (issue #6)")
+
+        // Let the whole turn finish at stream pace; the view must not snap back to the bottom.
+        let deadline = Date().addingTimeInterval(90)
+        while app.buttons["Stop"].exists, Date() < deadline { usleep(200_000) }
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'so nothing really ran'"))
+            .firstMatch.exists, "the turn finished")
+        XCTAssertTrue(latest.exists, "the view stayed where the user left it while the turn streamed")
+
+        // The arrow gives the bottom back.
+        latest.tap()
+        XCTAssertTrue(latest.waitForNonExistence(timeout: 8), "following the latest resumes")
+    }
+
 
     /// The token pill under the title sits on a solid band: chat text scrolled beneath it is
     /// covered, never drawn through it (seen in the 1.0.6 store screenshots). Once the chat is

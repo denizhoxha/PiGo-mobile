@@ -164,16 +164,23 @@ enum DemoScript {
     /// A reply that streams the way a real agent does: reasoning, a tool call, more
     /// reasoning, then the answer word by word.
     private static func streamReply(to text: String, sid: String, store: DashboardStore) async {
+        // UI tests can slow the whole reply down (-PiDemoStreamRate <n>) so an
+        // interaction has a wide window to happen mid-turn (issue #6): every
+        // automation call costs seconds, while the reply streams in ~7.
+        let args = ProcessInfo.processInfo.arguments
+        let rate = max(1, args.firstIndex(of: "-PiDemoStreamRate")
+            .flatMap { args.indices.contains($0 + 1) ? Int(args[$0 + 1]) : nil } ?? 1)
+        func nap(_ ms: Int) async { try? await Task.sleep(for: .milliseconds(Double(ms) * Double(rate))) }
         func stream(_ full: String, step: Int = 2, every: Int = 30, _ make: (String) -> JSONValue) async {
             let words = full.split(separator: " ", omittingEmptySubsequences: false)
             var shown = 0
             while shown < words.count {
                 shown = min(words.count, shown + step)
                 store.handle(make(words[..<shown].joined(separator: " ")))
-                try? await Task.sleep(for: .milliseconds(every))
+                await nap(every)
             }
         }
-        try? await Task.sleep(for: .milliseconds(400))
+        await nap(400)
         let plan = """
             The user wants me to look at this. Let me pick a sensible first step: read the README to see what the project is.
 
@@ -191,7 +198,7 @@ enum DemoScript {
         let id = "d\(Int.random(in: 1000...9999))"
         store.handle(event(sid, "tool_execution_start", ["toolCallId": .string(id), "toolName": "read",
                                                          "args": ["path": "README.md"]]))
-        try? await Task.sleep(for: .milliseconds(600))
+        await nap(600)
         store.handle(event(sid, "tool_execution_end", ["toolCallId": .string(id), "toolName": "read",
                                                        "isError": false, "durationMs": 5,
                                                        "result": ["content": [["type": "text", "text": "# weather-app"]]]]))
