@@ -129,13 +129,17 @@ final class StreamingUITests: XCTestCase {
     /// bottom-anchored (issue #4) rows resting under the band are normal, and `isHittable` can't
     /// tell "hidden behind the opaque band" from "drawn on top of it" — so the check is pixel
     /// based: the band's side margins must stay the plain background colour. Glyphs of any row
-    /// scrolled beneath would show through as bright deviations if the band were ever not opaque.
+    /// scrolled beneath would show through as deviations if the band were ever not opaque.
+    ///
+    /// The margins are measured from the capsule's own frame (the "token-capsule" element), not
+    /// a fixed percentage, so a long token string on a narrow device can't collide with them.
     func testTokenStripCoversTextScrolledUnderIt() {
-        let strip = app.descendants(matching: .any)["token-stats"].firstMatch
-        XCTAssertTrue(strip.waitForExistence(timeout: 10))
+        let capsule = app.descendants(matching: .any)["token-capsule"].firstMatch
+        XCTAssertTrue(capsule.waitForExistence(timeout: 10), "the token pill shows up")
         sleep(1)
-        let band = strip.frame
-        XCTAssertGreaterThan(band.height, 10, "the token strip has a band")
+        let cap = capsule.frame
+        XCTAssertGreaterThan(cap.height, 10, "the token strip has a pill")
+        let screenWidth = app.windows.firstMatch.frame.width
         guard let png = XCUIScreen.main.screenshot().image.pngData(),
               let src = CGImageSourceCreateWithData(png as CFData, nil),
               let full = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
@@ -143,19 +147,21 @@ final class StreamingUITests: XCTestCase {
             return
         }
         let w = full.width
-        let scale = Double(w) / Double(app.windows.firstMatch.frame.width)
+        // The window is the whole screen (the release script runs fullscreen iPhone/iPad;
+        // Split View isn't exercised here).
+        let scale = Double(w) / Double(screenWidth)
         guard scale > 1 else { XCTFail("screenshot is not hi-res: \(w)px wide"); return }
-        // Side margins only — the middle of the band is the pill's material capsule. ImageIO
-        // crops use a top-left origin, so the band's rect maps onto the screenshot directly.
-        let y0 = Int((band.minY + 4) * scale)
-        let y1 = Int((band.maxY - 4) * scale)
-        guard y1 > y0 else { XCTFail("band too thin to scan"); return }
-        let margins = [CGRect(x: 3, y: y0, width: Int(0.28 * Double(w)) - 3, height: y1 - y0),
-                       CGRect(x: Int(0.72 * Double(w)), y: y0,
-                              width: w - Int(0.72 * Double(w)) - 3, height: y1 - y0)]
+        // ImageIO crops use a top-left origin, so the band's rect maps onto the screenshot
+        // directly. The band is the pill plus the strip's 4pt/6pt vertical padding.
+        let margins = [CGRect(x: 0, y: cap.minY - 2, width: max(0, cap.minX - 4), height: cap.height + 4),
+                       CGRect(x: cap.maxX + 4, y: cap.minY - 2,
+                              width: max(0, screenWidth - cap.maxX - 4), height: cap.height + 4)]
+            .filter { $0.width > 2 }
         var offenders = 0
         for rect in margins {
-            guard let crop = full.cropping(to: rect) else { XCTFail("could not crop the band margins"); return }
+            let px = CGRect(x: rect.minX * scale, y: rect.minY * scale,
+                            width: rect.width * scale, height: rect.height * scale)
+            guard let crop = full.cropping(to: px) else { XCTFail("could not crop a band margin"); return }
             let cw = crop.width, ch = crop.height
             let ctx = CGContext(data: nil, width: cw, height: ch, bitsPerComponent: 8, bytesPerRow: cw * 4,
                                 space: CGColorSpaceCreateDeviceRGB(),
@@ -165,24 +171,24 @@ final class StreamingUITests: XCTestCase {
                 XCTFail("could not read screenshot pixels")
                 return
             }
-            // Orientation-independent: every pixel is compared with the crop's own first one,
-            // so a flipped buffer cannot fake a pass — and the margins carry no features, so
-            // flipping cannot fake a failure either. Glyphs showing through would deviate.
-            let r0 = Double(buf[0]), g0 = Double(buf[1]), b0 = Double(buf[2])
+            // Per row, the screen edge is plain background; anything else in the margin that
+            // deviates from it is a glyph showing through the band. Each row is compared with
+            // its own edge pixel, so a flipped buffer can't fake a pass or a failure.
             scan: for row in 0 ..< ch {
+                let edge = row * ctx.bytesPerRow + 4
+                let ref = (Double(buf[edge]), Double(buf[edge + 1]), Double(buf[edge + 2]))
                 for x in 0 ..< cw {
                     let i = row * ctx.bytesPerRow + x * 4
-                    let d = max(abs(Double(buf[i]) - r0), abs(Double(buf[i + 1]) - g0),
-                                abs(Double(buf[i + 2]) - b0)) / 255
+                    let d = max(abs(Double(buf[i]) - ref.0), abs(Double(buf[i + 1]) - ref.1),
+                                abs(Double(buf[i + 2]) - ref.2)) / 255
                     if d > 0.08 { offenders += 1; if offenders > 3 { break scan } }
                 }
             }
             if offenders > 3 { break }
         }
         XCTAssertEqual(offenders, 0,
-                       "\(offenders) non-background pixels in the token strip's margins — text shows through the band")
+                       "\(offenders) non-background pixels beside the token capsule — text shows through the band")
     }
-
 
 
 

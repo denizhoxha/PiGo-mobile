@@ -6,12 +6,15 @@ struct ChatView: View {
     @State private var draft = ""
     @State private var delivery: DashboardStore.Delivery = .steer
     @State private var followBottom = true
-    /// The user was at the latest message when the turn ended (sentinel may be off screen
-    /// for a moment while the folding thought shortens the content).
+    /// The user was at the latest message when the turn ended (the last row may sit just
+    /// off screen for a moment while a folding thought shortens the content).
     @State private var nearBottom = true
-    /// A real gesture is moving the scroll view. The only way the bottom sentinel may
-    /// leave the viewport without the position being broken.
+    /// A real gesture is moving the scroll view — the only way the bottom may leave the
+    /// viewport without the position being broken.
     @State private var userScrolling = false
+    /// A programmatic scrollTo is in flight: while it moves the `bottomAnchor` id, that
+    /// churn must not be mistaken for content drift (re-entry guard).
+    @State private var pullingToBottom = false
     /// The row id sitting at the scroll view's bottom anchor — the ground truth for
     /// "am I at the latest message". "bottom" means yes, anything else means no.
     @State private var bottomAnchor: String? = "bottom"
@@ -31,6 +34,19 @@ struct ChatView: View {
     private var transcript: TranscriptReducer { store.transcript(sessionId) }
     /// Streaming, or waiting to retry after a provider error (still stoppable).
     private var isWorking: Bool { session?.status == .streaming || transcript.retry != nil }
+
+    /// Programmatic scroll to the bottom. `pullingToBottom` marks the window in which our own
+    /// scroll moves the `bottomAnchor` id, so `onChange(of: bottomAnchor)` doesn't mistake
+    /// that churn for content drift and fire another scroll.
+    private func pullToBottom(_ proxy: ScrollViewProxy, animated: Bool = false) {
+        pullingToBottom = true
+        if animated {
+            withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+        } else {
+            proxy.scrollTo("bottom", anchor: .bottom)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { pullingToBottom = false }
+    }
 
     var body: some View {
         let prefs = store.displayPrefs(sessionId).folding(foldInterim)
@@ -85,7 +101,13 @@ struct ChatView: View {
             .scrollDismissesKeyboard(.interactively)
             // No defaultScrollAnchor(.bottom): re-anchoring a LazyVStack whose unmaterialized
             // rows only have estimated sizes lands the viewport in blank space or short of
-            // the bottom while the transcript grows (issue #4). Position is set explicitly.
+            // the bottom while the transcript grows (issue #4).
+            //
+            // scrollTo("bottom") to the lazy sentinel is reliable here because the binding is
+            // seeded to "bottom": scrollPosition keeps that id anchored to the bottom as the
+            // lazy rows materialize, so the view opens at the latest message even before the
+            // sentinel exists. The explicit scrollTo calls are corrections, and the
+            // bottomAnchor onChange below re-asserts if anything still drifts.
             .scrollPosition(id: $bottomAnchor, anchor: .bottom)
             .userDragTracking { moving in
                 userScrolling = moving
@@ -96,37 +118,37 @@ struct ChatView: View {
                 if id == "bottom" {
                     followBottom = true
                     nearBottom = true
-                } else if !userScrolling {
-                    // Content moved the bottom out from under us without a gesture;
-                    // pull back to it instead of staying stuck mid-transcript.
-                    if followBottom {
-                        DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) }
-                    }
-                } else {
+                } else if pullingToBottom {
+                    // Our own scroll is animating; its anchor churn is not signal.
+                } else if userScrolling {
                     // The user scrolled away on purpose.
                     followBottom = false
+                } else if followBottom {
+                    // Content moved the bottom out from under us without a gesture;
+                    // pull back to it instead of staying stuck mid-transcript.
+                    pullToBottom(proxy)
                 }
             }
             .onChange(of: transcript.items.last) { _, _ in
                 nearBottom = followBottom
-                if followBottom { proxy.scrollTo("bottom", anchor: .bottom) }
+                if followBottom { pullToBottom(proxy) }
             }
             // The whole replay has arrived; make sure the final position stuck.
             .onChange(of: store.replayed.contains(sessionId)) { _, replayed in
                 guard replayed, followBottom else { return }
-                DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) }
+                pullToBottom(proxy)
             }
             // When a turn ends its thought folds and the content gets shorter; keep the
             // latest message on screen instead of leaving the view in empty space.
             .onChange(of: isWorking) { _, working in
                 if !working, followBottom || nearBottom {
-                    DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) }
+                    pullToBottom(proxy)
                 }
             }
             .overlay(alignment: .bottom) {
                 if !followBottom, !transcript.items.isEmpty {
                     Button {
-                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+                        pullToBottom(proxy, animated: true)
                     } label: {
                         Image(systemName: "arrow.down")
                             .font(.system(size: 14, weight: .semibold))
@@ -146,7 +168,7 @@ struct ChatView: View {
                 // Re-opening a session whose transcript is already cached: settle at the
                 // latest message explicitly instead of relying on a scroll anchor.
                 if !transcript.items.isEmpty {
-                    DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) }
+                    pullToBottom(proxy)
                 }
             }
         }
@@ -458,15 +480,16 @@ private struct TokenStatsStrip: View {
         .padding(.vertical, 4)
         .background(.regularMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.stroke))
+        // The capsule's own frame and the VoiceOver label it carried on the strip before;
+        // UI tests measure the pill's extent from this element instead of guessing margins.
+        .accessibilityLabel("Tokens used by this session: \(Self.short(session.tokensIn)) in, \(Self.short(session.tokensOut)) out" + (session.cost > 0 ? String(format: ", cost $%.2f", session.cost) : ""))
+        .accessibilityIdentifier("token-capsule")
         .padding(.top, 4)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity)
         // A solid band: the conversation scrolls underneath it instead of showing through.
         .background(Theme.background)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Tokens used by this session: \(Self.short(session.tokensIn)) in, \(Self.short(session.tokensOut)) out" + (session.cost > 0 ? String(format: ", cost $%.2f", session.cost) : ""))
-        .accessibilityIdentifier("token-stats")
     }
 
     static func short(_ n: Double) -> String {
@@ -484,22 +507,39 @@ extension View {
     /// chat can tell "I scrolled away" from "content moved the bottom out from under me".
     @ViewBuilder func userDragTracking(_ onChange: @escaping (Bool) -> Void) -> some View {
         if #available(iOS 18.0, *) {
+            // Only .interacting/.decelerating count as user input: a programmatic scrollTo
+            // reports .targetedAnimation, never .interacting — which is exactly what keeps
+            // the auto-follow from classifying its own scroll as a user one.
             onScrollPhaseChange { _, phase in
                 onChange(phase == .interacting || phase == .decelerating)
             }
         } else {
-            // iOS 17 has no scroll-phase API; a simultaneous drag sees the same pans
-            // without taking the scroll view's gesture away from it.
-            simultaneousGesture(DragGesture(minimumDistance: 24)
-                .onChanged { _ in onChange(true) }
-                .onEnded { _ in
-                    // Momentum keeps moving the content after the finger lifts; give
-                    // it a beat before treating the view as gesture-free again.
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(600))
-                        onChange(false)
-                    }
-                })
+            modifier(UserDragTracker(onChange: onChange))
         }
+    }
+}
+
+/// iOS 17 has no scroll-phase API; a simultaneous drag sees the same pans without taking
+/// the scroll view's gesture away from it.
+private struct UserDragTracker: ViewModifier {
+    let onChange: (Bool) -> Void
+    @State private var momentumReset: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content.simultaneousGesture(DragGesture(minimumDistance: 24)
+            .onChanged { _ in
+                momentumReset?.cancel()   // a fresh drag supersedes a pending momentum reset
+                onChange(true)
+            }
+            .onEnded { _ in
+                // Momentum keeps moving the content after the finger lifts; give it a beat
+                // before treating the view as gesture-free again. The beat is a heuristic
+                // (device-load dependent); cancelling the pending task on the next drag
+                // keeps it from firing mid-drag.
+                momentumReset = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(600))
+                    if !Task.isCancelled { onChange(false) }
+                }
+            })
     }
 }
