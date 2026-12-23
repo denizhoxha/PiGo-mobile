@@ -29,9 +29,10 @@ open PiDashboard.xcodeproj       # open in Xcode
 xcodebuild test -scheme PiDashboard -destination 'platform=iOS Simulator,name=iPhone 15'   # unit + UI tests
 ```
 
-Release pipeline (TestFlight / App Store): `ios/ops/README.md`. Note: steps 01–04 and
-`daily.sh` assume the old fork's branch layout and need rebinding in this standalone repo;
-steps 05–08, `asc.mjs` and `screenshots.sh` work as-is.
+Release pipeline (TestFlight / App Store): `ios/ops/README.md` — `05-release.sh` (bump +
+gate tests + TestFlight upload + GitHub release), `06-testflight.sh`, `07-production.sh`
+(`--submit` for App Review), `08-ship.sh` for the whole flow, `asc.mjs` as the App Store
+Connect API client.
 
 ## Layout
 

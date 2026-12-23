@@ -1,5 +1,5 @@
 # shellcheck shell=bash disable=SC2034
-# Shared settings + helpers for the PiGo Mobile daily operator scripts.
+# Shared settings + helpers for the PiGo Mobile release scripts.
 # Sourced by every step script; never run directly.
 set -euo pipefail
 
@@ -8,28 +8,21 @@ set -euo pipefail
 if [ -z "${PI_OPS_STABLE:-}" ]; then
   _src="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
   _bin="${TMPDIR:-/tmp}/pi-mobile-ops/bin"
-  rm -rf "$_bin"; mkdir -p "$_bin"; cp "$_src"/*.sh "$_src"/*.txt "$_src"/*.mjs "$_bin"/
+  rm -rf "$_bin"; mkdir -p "$_bin"; cp "$_src"/*.sh "$_src"/*.mjs "$_bin"/
   PI_OPS_STABLE=1 exec bash "$_bin/$(basename "${BASH_SOURCE[1]}")" "$@"
 fi
 BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 FORK="${PI_FORK:-denizhoxha/PiGo-mobile}"
-UPSTREAM_REPO="${PI_UPSTREAM:-BlackBeltTechnology/pi-agent-dashboard}"
-UPSTREAM_URL="https://github.com/${UPSTREAM_REPO}"
-UPSTREAM_BRANCH="develop"   # upstream branch we follow
-MIRROR_BRANCH="develop"     # our pure mirror of it — never commit here
+UPSTREAM_REPO="${PI_UPSTREAM:-BlackBeltTechnology/pi-agent-dashboard}"   # the server the app talks to
 APP_BRANCH="main"           # PiGo Mobile — the default branch
-SYNC_PREFIX="sync/upstream-"
 TAG_PREFIX="mobile-v"
 TEAM_ID="${PI_TEAM_ID:-}"   # Apple Developer team (signing + TestFlight)
 
 REPO="$(git rev-parse --show-toplevel)"
 OPS="$REPO/ios/ops"
 OUT="$OPS/out"
-STATE="$OUT/state.env"
 export PI_STORE="$REPO/ios/AppStore"
-REPORT="$OUT/report.md"
-ASSESSMENT="$OUT/assessment.md"
 WORK="${TMPDIR:-/tmp}/pi-mobile-ops"
 mkdir -p "$OUT" "$WORK"
 
@@ -53,19 +46,6 @@ need_tools() {
 need_clean_tree() {
   [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no)" ] \
     || die "working tree has uncommitted changes — commit or discard them first"
-}
-
-ensure_upstream_remote() {
-  git -C "$REPO" remote get-url upstream >/dev/null 2>&1 \
-    || git -C "$REPO" remote add upstream "$UPSTREAM_URL"
-  git -C "$REPO" fetch -q --no-tags upstream "$UPSTREAM_BRANCH"
-  git -C "$REPO" fetch -q --prune origin
-}
-
-load_state() {
-  [ -f "$STATE" ] || die "no $STATE — run 01-sync.sh first"
-  # shellcheck disable=SC1090
-  . "$STATE"
 }
 
 need_asc() {

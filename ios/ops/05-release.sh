@@ -64,10 +64,9 @@ rm -f "$ZIP"; ditto -c -k --keepParent "$APP" "$ZIP"
 if [ "$VER" != "$CUR" ]; then
   say "Merging version bump via PR"
   git add "$YML"
-  git commit -q -m "chore(release): PiGo Mobile ${VER} (build ${NEW_BUILD})" \
-    -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  git commit -q -m "chore(release): PiGo Mobile ${VER} (build ${NEW_BUILD})"
   git push -q --force -u origin "$RB"
-  printf 'Bump PiGo Mobile to %s (build %s). Opened by ios/ops/05-release.sh.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n' "$VER" "$NEW_BUILD" >"$OUT/release-pr.md"
+  printf 'Bump PiGo Mobile to %s (build %s). Opened by ios/ops/05-release.sh.\n' "$VER" "$NEW_BUILD" >"$OUT/release-pr.md"
   gh pr create --repo "$FORK" --base "$APP_BRANCH" --head "$RB" \
     --title "chore(release): PiGo Mobile ${VER}" --body-file "$OUT/release-pr.md" >/dev/null
   gh pr merge "$RB" --repo "$FORK" --squash --delete-branch >/dev/null
@@ -100,7 +99,6 @@ EOF
   TESTFLIGHT="uploaded build ${VER} (${NEW_BUILD}) — appears in TestFlight after Apple finishes processing (~10 min)"
 fi
 
-UP_BASE="$(git merge-base HEAD "upstream/${UPSTREAM_BRANCH}" 2>/dev/null || echo unknown)"
 DESKTOP="$(gh release list --repo "$UPSTREAM_REPO" -L 1 --json tagName -q '.[0].tagName' 2>/dev/null || echo unknown)"
 NOTES="$OUT/release-notes.md"
 HANDWRITTEN="ios/AppStore/release-notes/${VER}.md"   # optional polished notes for this version
@@ -108,7 +106,6 @@ HANDWRITTEN="ios/AppStore/release-notes/${VER}.md"   # optional polished notes f
   if [ -f "$HANDWRITTEN" ]; then cat "$HANDWRITTEN"; echo; echo "---"; echo; fi
   echo "**PiGo Mobile ${VER}** (build ${NEW_BUILD}) — iPhone & iPad companion for [pi-dashboard](https://github.com/${UPSTREAM_REPO})."
   echo
-  echo "- Built on upstream \`${UPSTREAM_BRANCH}\` ${UP_BASE:0:9}"
   echo "- Tested against desktop release: [${DESKTOP}](https://github.com/${UPSTREAM_REPO}/releases/tag/${DESKTOP})"
   echo "- Asset: \`PiMobile-${VER}-simulator.zip\` — drag the .app onto a running iOS Simulator."
   echo "- iPhone / iPad: install through TestFlight (${TESTFLIGHT})."

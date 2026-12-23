@@ -121,15 +121,17 @@ xcrun simctl io booted screenshot ~/Desktop/shot.png
 Theme icons: `Resources/Assets.xcassets/AppIcon*.appiconset`. `AppIcon` (Midnight) is the primary icon;
 the others are listed in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` in `project.yml`.
 
-## Branches, upstream sync & releases
+## Releases
 
-`main` is PiGo Mobile (default branch). `develop` is a pure mirror of upstream
-`BlackBeltTechnology/pi-agent-dashboard@develop`. A daily operator run syncs
-upstream, checks the server protocol the app depends on, merges via PR and
-cuts a `mobile-vX.Y.Z` GitHub release:
+`main` is the default branch. A release bumps the version, runs the gate tests,
+uploads to TestFlight and publishes a `mobile-vX.Y.Z` GitHub release:
 
 ```bash
-ios/ops/daily.sh
+ios/ops/05-release.sh          # patch bump (minor/major as argument)
+ios/ops/08-ship.sh              # or: release → TestFlight → App Review in one go
 ```
 
-Manual: [ops/README.md](ops/README.md). Local-LLM operator prompt: [ops/QWEN_PROMPT.md](ops/QWEN_PROMPT.md).
+Manual: [ops/README.md](ops/README.md). The app talks to the server
+([BlackBeltTechnology/pi-agent-dashboard](https://github.com/BlackBeltTechnology/pi-agent-dashboard))
+through its public API; protocol changes upstream only affect the app when a message type
+or endpoint the app uses changes.
