@@ -1,0 +1,7 @@
+# macOS
+.DS_Store
+
+# Test results
+*.xcresult/
+
+# Xcode + XcodeGen artifacts live under ios/ — see ios/.gitignore and ios/ops/.gitignore
