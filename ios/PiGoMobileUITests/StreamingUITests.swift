@@ -226,70 +226,98 @@ final class StreamingUITests: XCTestCase {
     }
 
 
-    /// The token pill under the title sits on a solid band: chat text scrolled beneath it is
-    /// covered, never drawn through it (seen in the 1.0.6 store screenshots). Once the chat is
-    /// bottom-anchored (issue #4) rows resting under the band are normal, and `isHittable` can't
-    /// tell "hidden behind the opaque band" from "drawn on top of it" — so the check is pixel
-    /// based: the band's side margins must stay the plain background colour. Glyphs of any row
-    /// scrolled beneath would show through as deviations if the band were ever not opaque.
+    /// The token pill under the title sits on a solid band: conversation text scrolled beneath
+    /// it is covered, never drawn through it (seen in the 1.0.6 store screenshots). Once the
+    /// chat is bottom-anchored (issue #4) rows resting under the band are normal, and
+    /// `isHittable` can't tell "hidden behind the opaque band" from "drawn on top of it" — so
+    /// the check is pixel based: in the band row, faint deviations are the pill itself (its
+    /// stroke and grey text) and strong ones are conversation content (a navy user bubble, dark
+    /// assistant ink) — a glyph of a row showing through the band deviates strongly outside the
+    /// pill's span.
     ///
-    /// The margins are measured from the capsule's own frame (the "token-capsule" element), not
-    /// a fixed percentage, so a long token string on a narrow device can't collide with them.
+    /// The "token-capsule" element reports the whole band row (the identifier sits on the pill,
+    /// but SwiftUI reports the framed wrapper's extent), and on iPad the session sidebar floats
+    /// over the band's left end, where its rows are legitimate pixels — so the scan covers the
+    /// band beside the sidebar. A fitted transcript leaves blank space behind the band, so the
+    /// test first sends one turn: once the transcript overflows, the bottom-anchored chat rests
+    /// rows under the band at rest and no gesture is needed.
     func testTokenStripCoversTextScrolledUnderIt() {
+        // A transcript that fits the viewport leaves blank space behind the band, where a
+        // transparent band shows nothing to cover; one extra turn makes the transcript overflow,
+        // so rows rest under the band at rest (the chat is bottom-anchored, issue #4).
+        send("Summarise what this project is about in a few sentences.")
+        let thinking = app.staticTexts["chat-thinking"].firstMatch
+        let working = app.staticTexts["chat-working"].firstMatch
+        XCTAssertTrue(thinking.waitForExistence(timeout: 10) || working.waitForExistence(timeout: 1),
+                      "the sent prompt starts a turn")
+        XCTAssertTrue(thinking.waitForNonExistence(timeout: 40), "the turn stops thinking")
+        XCTAssertTrue(working.waitForNonExistence(timeout: 10), "the turn ends")
+        sleep(1)
         let capsule = app.descendants(matching: .any)["token-capsule"].firstMatch
         XCTAssertTrue(capsule.waitForExistence(timeout: 10), "the token pill shows up")
         sleep(1)
         let cap = capsule.frame
         XCTAssertGreaterThan(cap.height, 10, "the token strip has a pill")
-        let screenWidth = app.windows.firstMatch.frame.width
+        // On iPad the sidebar overlay covers the band's left end; only clamp when it is a
+        // full-height column that leaves the band's right end visible (never on iPhone, where
+        // the list sits behind the navigation stack at full-window size).
+        var scan = cap.insetBy(dx: 4, dy: 2)
+        let sidebar = app.descendants(matching: .any)["sessions-sidebar"].firstMatch
+        if sidebar.exists, sidebar.frame.minX <= cap.minX + 1, sidebar.frame.maxY >= cap.maxY,
+           sidebar.frame.maxX < cap.maxX - 100 {
+            scan.origin.x = sidebar.frame.maxX + 4
+            scan.size.width = cap.maxX - 4 - scan.origin.x
+        }
+        XCTAssertGreaterThan(scan.width, 150, "the band beside the sidebar is wide enough to check")
         guard let png = XCUIScreen.main.screenshot().image.pngData(),
               let src = CGImageSourceCreateWithData(png as CFData, nil),
               let full = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
             XCTFail("could not take and decode a simulator screenshot")
             return
         }
-        let w = full.width
-        // The window is the whole screen (the release script runs fullscreen iPhone/iPad;
-        // Split View isn't exercised here).
-        let scale = Double(w) / Double(screenWidth)
-        guard scale > 1 else { XCTFail("screenshot is not hi-res: \(w)px wide"); return }
-        // ImageIO crops use a top-left origin, so the band's rect maps onto the screenshot
-        // directly. The band is the pill plus the strip's 4pt/6pt vertical padding.
-        let margins = [CGRect(x: 0, y: cap.minY - 2, width: max(0, cap.minX - 4), height: cap.height + 4),
-                       CGRect(x: cap.maxX + 4, y: cap.minY - 2,
-                              width: max(0, screenWidth - cap.maxX - 4), height: cap.height + 4)]
-            .filter { $0.width > 2 }
+        let scale = Double(full.width) / Double(app.windows.firstMatch.frame.width)
+        guard scale > 1 else { XCTFail("screenshot is not hi-res: \(full.width)px wide"); return }
+        let rect = CGRect(x: scan.minX * scale, y: scan.minY * scale,
+                          width: scan.width * scale, height: scan.height * scale)
+        guard let crop = full.cropping(to: rect) else { XCTFail("could not crop the band"); return }
+        let cw = crop.width, ch = crop.height
+        let ctx = CGContext(data: nil, width: cw, height: ch, bitsPerComponent: 8, bytesPerRow: cw * 4,
+                            space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        ctx?.draw(crop, in: CGRect(x: 0, y: 0, width: cw, height: ch))
+        guard let ctx, let buf = ctx.data?.bindMemory(to: UInt8.self, capacity: ctx.bytesPerRow * ch) else {
+            XCTFail("could not read screenshot pixels")
+            return
+        }
+        // Per row the first columns are plain band; each pixel is compared with its own row's
+        // edge pixel, so a flipped buffer can't fake a pass.
+        var faint = [Bool](repeating: false, count: cw)
+        var strong = [Bool](repeating: false, count: cw)
+        for row in 0 ..< ch {
+            let edge = row * ctx.bytesPerRow + 8 * 4
+            let ref = (Double(buf[edge]), Double(buf[edge + 1]), Double(buf[edge + 2]))
+            for x in 0 ..< cw {
+                let i = row * ctx.bytesPerRow + x * 4
+                let d = max(abs(Double(buf[i]) - ref.0), abs(Double(buf[i + 1]) - ref.1),
+                            abs(Double(buf[i + 2]) - ref.2)) / 255
+                if d > 0.08 { faint[x] = true }
+                if d > 0.5 { strong[x] = true }
+            }
+        }
+        guard let first = faint.firstIndex(of: true), let last = faint.lastIndex(of: true),
+              last - first > 40 else {
+            XCTFail("the pill was not found in the band row")
+            return
+        }
+        // Strong deviations outside the pill's span (plus anti-aliasing slack) are conversation
+        // text showing through the band.
         var offenders = 0
-        for rect in margins {
-            let px = CGRect(x: rect.minX * scale, y: rect.minY * scale,
-                            width: rect.width * scale, height: rect.height * scale)
-            guard let crop = full.cropping(to: px) else { XCTFail("could not crop a band margin"); return }
-            let cw = crop.width, ch = crop.height
-            let ctx = CGContext(data: nil, width: cw, height: ch, bitsPerComponent: 8, bytesPerRow: cw * 4,
-                                space: CGColorSpaceCreateDeviceRGB(),
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            ctx?.draw(crop, in: CGRect(x: 0, y: 0, width: cw, height: ch))
-            guard let ctx, let buf = ctx.data?.bindMemory(to: UInt8.self, capacity: ctx.bytesPerRow * ch) else {
-                XCTFail("could not read screenshot pixels")
-                return
-            }
-            // Per row, the screen edge is plain background; anything else in the margin that
-            // deviates from it is a glyph showing through the band. Each row is compared with
-            // its own edge pixel, so a flipped buffer can't fake a pass or a failure.
-            scan: for row in 0 ..< ch {
-                let edge = row * ctx.bytesPerRow + 4
-                let ref = (Double(buf[edge]), Double(buf[edge + 1]), Double(buf[edge + 2]))
-                for x in 0 ..< cw {
-                    let i = row * ctx.bytesPerRow + x * 4
-                    let d = max(abs(Double(buf[i]) - ref.0), abs(Double(buf[i + 1]) - ref.1),
-                                abs(Double(buf[i + 2]) - ref.2)) / 255
-                    if d > 0.08 { offenders += 1; if offenders > 3 { break scan } }
-                }
-            }
+        for x in 0 ..< cw where strong[x] && (x < first - 4 || x > last + 4) {
+            offenders += 1
             if offenders > 3 { break }
         }
         XCTAssertEqual(offenders, 0,
-                       "\(offenders) non-background pixels beside the token capsule — text shows through the band")
+                       "\(offenders) conversation pixels beside the token pill — text shows through the band")
     }
 
 
