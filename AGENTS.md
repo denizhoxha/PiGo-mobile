@@ -27,13 +27,33 @@ Store. Everything lives under `ios/`.
 cd ios
 xcodegen generate                 # regenerate PiDashboard.xcodeproj after changing project.yml or files
 open PiDashboard.xcodeproj       # open in Xcode
-xcodebuild test -scheme PiDashboard -destination 'platform=iOS Simulator,name=iPhone 15'   # unit + UI tests
+xcodebuild test -scheme PiDashboard -destination 'platform=iOS Simulator,name=iPhone 18 Pro'   # unit + UI tests
 ```
 
 Release pipeline (TestFlight / App Store): `ios/ops/README.md` — `05-release.sh` (bump +
 gate tests + TestFlight upload + GitHub release), `06-testflight.sh`, `07-production.sh`
 (`--submit` for App Review), `08-ship.sh` for the whole flow, `asc.mjs` as the App Store
 Connect API client.
+
+## Testing the app before pushing
+
+An Xcode MCP server is configured for this project: `.pi/mcp.json` registers XcodeBuildMCP
+as `xcode` (project-level; run `/reload` or open a new session after changing it), and
+`.xcodebuildmcp/config.yaml` sets the project defaults (scheme `PiDashboard`, simulator
+`iPhone 18 Pro`, relative project path) plus the enabled workflows (simulator,
+ui-automation, project-discovery, session-management).
+
+Before pushing a change under `ios/`, verify it on the simulator with the `xcode` tools
+(exposed through codemode):
+
+1. `xcodegen generate` first if `ios/project.yml` or the file set changed
+2. `build_run_sim` — compile, install and launch on the simulator
+3. `test_sim` — unit + UI tests
+4. `screenshot` / `snapshot_ui`, and `tap` / `type_text` / `swipe` to exercise the screens
+   you touched
+
+If the `xcode` tools are missing in a session, `/reload` (or a new session) picks them up;
+until then fall back to the `xcodebuild test` command above before pushing.
 
 ## Layout
 

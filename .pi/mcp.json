@@ -1,0 +1,11 @@
+{
+  "$schema": "https://pi.dev/schemas/mcp.schema.json",
+  "mcpServers": {
+    "xcode": {
+      "command": "npx",
+      "args": ["-y", "xcodebuildmcp@latest", "mcp"],
+      "timeout": 600,
+      "description": "XcodeBuildMCP: build/test the PiGo iOS project, drive the iOS simulator (boot, install, launch, screenshot, tap/swipe/type via accessibility), read device logs. Use to verify app changes on the simulator BEFORE pushing."
+    }
+  }
+}

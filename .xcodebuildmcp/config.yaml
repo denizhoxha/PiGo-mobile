@@ -1,0 +1,14 @@
+# XcodeBuildMCP project config — consumed automatically by the `xcode` MCP server
+# (.pi/mcp.json). simulatorName is canonical/machine-portable (re-resolved to this
+# machine's UDID); projectPath is relative to the repo root.
+schemaVersion: 1
+enabledWorkflows:
+  - session-management
+  - simulator
+  - ui-automation
+  - project-discovery
+  - doctor
+sessionDefaults:
+  projectPath: ios/PiDashboard.xcodeproj
+  scheme: PiDashboard
+  simulatorName: iPhone 18 Pro
