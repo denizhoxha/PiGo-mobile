@@ -89,6 +89,9 @@ struct SessionListView: View {
         .listSectionSpacing(4)
         .scrollContentBackground(.hidden)
         .background(Theme.background.ignoresSafeArea())
+        // Test hook: on iPad this sidebar floats over the chat header, and UI tests need its
+        // extent to know which part of the header row the sidebar legitimately covers.
+        .accessibilityIdentifier("sessions-sidebar")
         .searchable(text: $search, prompt: "Search sessions")
         .refreshable { await store.refreshSessionsFromREST() }
         .onChange(of: store.spawnedSessionId) { _, id in
