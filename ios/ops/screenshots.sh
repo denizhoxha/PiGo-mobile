@@ -15,7 +15,7 @@ BUNDLE=com.gitrealm.pimobile
 
 say "Building the Debug app for the simulator (demo launch arguments are Debug-only)"
 xcodegen generate --quiet
-xcodebuild build -project PiDashboard.xcodeproj -scheme PiDashboard -configuration Debug \
+xcodebuild build -project PiGoMobile.xcodeproj -scheme PiGoMobile -configuration Debug \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$WORK/DerivedData-shots" >"$OUT/shots-build.log" 2>&1 \
   || die "simulator build failed — see ios/ops/out/shots-build.log"

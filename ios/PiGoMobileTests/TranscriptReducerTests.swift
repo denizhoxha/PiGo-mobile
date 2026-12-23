@@ -1,5 +1,5 @@
 import XCTest
-@testable import PiDashboard
+@testable import PiGoMobile
 
 final class TranscriptReducerTests: XCTestCase {
     private func ev(_ type: String, _ data: JSONValue) -> JSONValue {

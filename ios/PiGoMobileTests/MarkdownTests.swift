@@ -1,5 +1,5 @@
 import XCTest
-@testable import PiDashboard
+@testable import PiGoMobile
 
 final class MarkdownTests: XCTestCase {
     typealias Block = MarkdownDocument.Block

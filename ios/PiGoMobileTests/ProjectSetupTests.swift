@@ -1,5 +1,5 @@
 import XCTest
-@testable import PiDashboard
+@testable import PiGoMobile
 
 /// "New session here" runs the folder's first-run setup as its own step before starting pi.
 @MainActor

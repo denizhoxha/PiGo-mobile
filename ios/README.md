@@ -41,11 +41,11 @@ Requirements: Xcode 15.3+ (iOS 17 SDK) and [XcodeGen](https://github.com/yonasko
 brew install xcodegen
 cd ios
 xcodegen generate
-open PiDashboard.xcodeproj
+open PiGoMobile.xcodeproj
 ```
 
 To run on a device, pick your team under *Signing & Capabilities* (or set `DEVELOPMENT_TEAM` in
-`project.yml`), then Run. Tests: `xcodebuild test -scheme PiDashboard -destination 'platform=iOS Simulator,name=iPhone 15'`.
+`project.yml`), then Run. Tests: `xcodebuild test -scheme PiGoMobile -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`.
 
 ## Pairing your phone
 
@@ -81,13 +81,13 @@ sequenceDiagram
 
 | Path | Purpose |
 |---|---|
-| `PiDashboard/DesignSystem/` | `Theme` (reads the current `AppTheme` from `ThemeStore`), the five palettes, shared pieces (cards, chips, code block, primary button) |
-| `PiDashboard/Core/Networking/` | REST client, pairing payload + pairing flow, Keychain-backed server list |
-| `PiDashboard/Core/Security/` | Keychain, Ed25519 server identity + device key, base64url |
-| `PiDashboard/Core/Live/` | WebSocket connection, `DashboardStore` (app state), `TranscriptReducer` (events → chat rows) |
-| `PiDashboard/Core/Models/` | `JSONValue`, `SessionInfo`, chat item types, `PendingPrompt` |
-| `PiDashboard/Features/` | SwiftUI screens: Pairing, Sessions, Chat, Settings |
-| `PiDashboardTests/` | Reducer + pairing/identity unit tests |
+| `PiGoMobile/DesignSystem/` | `Theme` (reads the current `AppTheme` from `ThemeStore`), the five palettes, shared pieces (cards, chips, code block, primary button) |
+| `PiGoMobile/Core/Networking/` | REST client, pairing payload + pairing flow, Keychain-backed server list |
+| `PiGoMobile/Core/Security/` | Keychain, Ed25519 server identity + device key, base64url |
+| `PiGoMobile/Core/Live/` | WebSocket connection, `DashboardStore` (app state), `TranscriptReducer` (events → chat rows) |
+| `PiGoMobile/Core/Models/` | `JSONValue`, `SessionInfo`, chat item types, `PendingPrompt` |
+| `PiGoMobile/Features/` | SwiftUI screens: Pairing, Sessions, Chat, Settings |
+| `PiGoMobileTests/` | Reducer + pairing/identity unit tests |
 
 The protocol is decoded into a dynamic `JSONValue`, and unknown frames and fields are ignored.
 New upstream releases therefore keep working, and new features can be wired in one at a time.

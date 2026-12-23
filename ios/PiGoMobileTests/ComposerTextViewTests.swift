@@ -1,6 +1,6 @@
 import SwiftUI
 import XCTest
-@testable import PiDashboard
+@testable import PiGoMobile
 
 /// The real composer field, hosted in a window, driven the way a hardware keyboard drives it.
 @MainActor

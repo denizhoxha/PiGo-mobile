@@ -2,7 +2,7 @@ import UIKit
 import SwiftUI
 
 @main
-struct PiDashboardApp: App {
+struct PiGoMobileApp: App {
     @State private var model = AppModel()
 
     init() {

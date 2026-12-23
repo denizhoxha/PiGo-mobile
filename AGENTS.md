@@ -1,9 +1,8 @@
 # PiGo Mobile — agent notes
 
 Native SwiftUI iOS client for the pi-dashboard server. The app that ships is **PiGo Mobile**
-(Home Screen name **PiGo**); the Xcode target/scheme keeps the historical name `PiDashboard`
-from the monorepo the app was born in — a build-system label only, never the product name.
-Everything lives under `ios/`.
+(Home Screen name **PiGo**); the Xcode project/target/scheme is `PiGoMobile`. Everything
+lives under `ios/`.
 
 ## Identity (do not change casually)
 
@@ -19,16 +18,16 @@ Everything lives under `ios/`.
 ## Stack
 
 - Swift 5.10, SwiftUI, iOS 17+ (iPhone + iPad), no third-party dependencies
-- XcodeGen (`ios/project.yml`) generates `PiDashboard.xcodeproj` — never hand-edit the project file
-- Tests: XCTest unit tests (`PiDashboardTests/`) + UI tests (`PiDashboardUITests/`, gate releases)
+- XcodeGen (`ios/project.yml`) generates `PiGoMobile.xcodeproj` — never hand-edit the project file
+- Tests: XCTest unit tests (`PiGoMobileTests/`) + UI tests (`PiGoMobileUITests/`, gate releases)
 
 ## Commands
 
 ```bash
 cd ios
-xcodegen generate                 # regenerate PiDashboard.xcodeproj after changing project.yml or files
-open PiDashboard.xcodeproj       # open in Xcode
-xcodebuild test -scheme PiDashboard -destination 'platform=iOS Simulator,name=iPhone 18 Pro'   # unit + UI tests
+xcodegen generate                 # regenerate PiGoMobile.xcodeproj after changing project.yml or files
+open PiGoMobile.xcodeproj       # open in Xcode
+xcodebuild test -scheme PiGoMobile -destination 'platform=iOS Simulator,name=iPhone 18 Pro'   # unit + UI tests
 ```
 
 Release pipeline (TestFlight / App Store): `ios/ops/README.md` — `05-release.sh` (bump +
@@ -40,7 +39,7 @@ Connect API client.
 
 An Xcode MCP server is configured for this project: `.pi/mcp.json` registers XcodeBuildMCP
 as `xcode` (project-level; run `/reload` or open a new session after changing it), and
-`.xcodebuildmcp/config.yaml` sets the project defaults (scheme `PiDashboard`, simulator
+`.xcodebuildmcp/config.yaml` sets the project defaults (scheme `PiGoMobile`, simulator
 `iPhone 18 Pro`, relative project path) plus the enabled workflows (simulator,
 ui-automation, project-discovery, session-management).
 
@@ -58,11 +57,11 @@ until then fall back to the `xcodebuild test` command above before pushing.
 
 ## Layout
 
-- `ios/PiDashboard/App/` — app entry point
-- `ios/PiDashboard/Core/` — networking (REST + pairing), security (Keychain, Ed25519 pinning),
+- `ios/PiGoMobile/App/` — app entry point
+- `ios/PiGoMobile/Core/` — networking (REST + pairing), security (Keychain, Ed25519 pinning),
   live (WebSocket, `DashboardStore`, `TranscriptReducer`, demo script, project setup), models
-- `ios/PiDashboard/DesignSystem/` — five themes (Midnight default, Ocean, Coral, Saffron, Rose)
-- `ios/PiDashboard/Features/` — SwiftUI screens: Pairing, Sessions, Chat, Settings
+- `ios/PiGoMobile/DesignSystem/` — five themes (Midnight default, Ocean, Coral, Saffron, Rose)
+- `ios/PiGoMobile/Features/` — SwiftUI screens: Pairing, Sessions, Chat, Settings
 - `ios/AppStore/` — listing, privacy policy, icons, screenshots, release notes
 - `ios/docs/` — user guides with screenshots
 - `ios/ops/` — release scripts + App Store Connect CLI (`asc.mjs`)

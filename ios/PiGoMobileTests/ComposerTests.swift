@@ -1,6 +1,6 @@
 import XCTest
 import UIKit
-@testable import PiDashboard
+@testable import PiGoMobile
 
 @MainActor
 final class ComposerTests: XCTestCase {

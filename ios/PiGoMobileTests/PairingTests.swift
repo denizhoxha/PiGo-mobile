@@ -1,6 +1,6 @@
 import CryptoKit
 import XCTest
-@testable import PiDashboard
+@testable import PiGoMobile
 
 final class PairingTests: XCTestCase {
     let payloadJSON = #"{"v":1,"id":"sha256:abc","code":"XYZ123","urls":["https://pi.example.com","http://192.168.1.2:8000"]}"#

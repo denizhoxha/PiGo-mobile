@@ -1,4 +1,4 @@
-name: PiDashboard
+name: PiGoMobile
 options:
   bundleIdPrefix: com.gitrealm
   deploymentTarget:
@@ -11,12 +11,12 @@ settings:
     CURRENT_PROJECT_VERSION: "14"
     DEVELOPMENT_TEAM: ""   # not committed — ops scripts pass PI_TEAM_ID; or pick it in Xcode
 targets:
-  PiDashboard:
+  PiGoMobile:
     type: application
     platform: iOS
-    sources: [PiDashboard]
+    sources: [PiGoMobile]
     info:
-      path: PiDashboard/Resources/Info.plist
+      path: PiGoMobile/Resources/Info.plist
       properties:
         CFBundleDisplayName: PiGo   # Home Screen name (short); the app itself is "PiGo Mobile"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
@@ -37,31 +37,31 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Ocean AppIcon-Coral AppIcon-Saffron AppIcon-Rose"
         GENERATE_INFOPLIST_FILE: NO
-  PiDashboardTests:
+  PiGoMobileTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [PiDashboardTests]
+    sources: [PiGoMobileTests]
     dependencies:
-      - target: PiDashboard
+      - target: PiGoMobile
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-  PiDashboardUITests:
+  PiGoMobileUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [PiDashboardUITests]
+    sources: [PiGoMobileUITests]
     dependencies:
-      - target: PiDashboard
+      - target: PiGoMobile
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: PiDashboard
+        TEST_TARGET_NAME: PiGoMobile
 schemes:
-  PiDashboard:
+  PiGoMobile:
     build:
       targets:
-        PiDashboard: all
-        PiDashboardTests: [test]
-        PiDashboardUITests: [test]
+        PiGoMobile: all
+        PiGoMobileTests: [test]
+        PiGoMobileUITests: [test]
     test:
-      targets: [PiDashboardTests, PiDashboardUITests]
+      targets: [PiGoMobileTests, PiGoMobileUITests]

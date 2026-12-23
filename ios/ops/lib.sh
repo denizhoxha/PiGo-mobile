@@ -91,8 +91,8 @@ ipad_destination() {
 # The UI tests (the app driven in the simulator: streaming, view options) on the iPad too.
 run_ipad_ui_tests() {
   local root="$1" log="$2"
-  ( cd "$root/ios" && xcodebuild test -project PiDashboard.xcodeproj -scheme PiDashboard \
-         -destination "$(ipad_destination)" -only-testing:PiDashboardUITests \
+  ( cd "$root/ios" && xcodebuild test -project PiGoMobile.xcodeproj -scheme PiGoMobile \
+         -destination "$(ipad_destination)" -only-testing:PiGoMobileUITests \
          -derivedDataPath "$WORK/DerivedData" ) >"$log" 2>&1
 }
 
@@ -100,7 +100,7 @@ run_ipad_ui_tests() {
 run_ios_tests() {
   local root="$1" log="$2"
   ( cd "$root/ios" && xcodegen generate --quiet >/dev/null \
-    && xcodebuild test -project PiDashboard.xcodeproj -scheme PiDashboard \
+    && xcodebuild test -project PiGoMobile.xcodeproj -scheme PiGoMobile \
          -destination "$(sim_destination)" \
          -derivedDataPath "$WORK/DerivedData" ) >"$log" 2>&1
 }

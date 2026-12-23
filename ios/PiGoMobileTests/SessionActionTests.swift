@@ -1,5 +1,5 @@
 import XCTest
-@testable import PiDashboard
+@testable import PiGoMobile
 
 @MainActor
 final class SessionActionTests: XCTestCase {

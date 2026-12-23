@@ -1,5 +1,5 @@
 import XCTest
-@testable import PiDashboard
+@testable import PiGoMobile
 
 final class ChatRowTests: XCTestCase {
     private func tool(_ id: String) -> ChatItem {

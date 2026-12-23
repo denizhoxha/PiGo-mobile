@@ -9,6 +9,6 @@ enabledWorkflows:
   - project-discovery
   - doctor
 sessionDefaults:
-  projectPath: ios/PiDashboard.xcodeproj
-  scheme: PiDashboard
+  projectPath: ios/PiGoMobile.xcodeproj
+  scheme: PiGoMobile
   simulatorName: iPhone 18 Pro

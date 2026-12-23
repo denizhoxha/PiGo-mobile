@@ -53,7 +53,7 @@ say "Running UI tests on iPad"
 run_ipad_ui_tests "$REPO" "$OUT/release-ipad-ui.log" || abandon "iPad UI tests failed — see ios/ops/out/release-ipad-ui.log"
 
 say "Building simulator app (Release)"
-( cd ios && xcodebuild build -project PiDashboard.xcodeproj -scheme PiDashboard \
+( cd ios && xcodebuild build -project PiGoMobile.xcodeproj -scheme PiGoMobile \
     -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath "$WORK/DerivedData-release" CODE_SIGNING_ALLOWED=NO ) >"$OUT/release-build.log" 2>&1 \
   || abandon "release build failed — see ios/ops/out/release-build.log"
@@ -80,7 +80,7 @@ if [ "${PI_TESTFLIGHT:-1}" != 0 ]; then
   [ -n "$TEAM_ID" ] || die "PI_TEAM_ID not set — add it to ~/.appstoreconnect/pigo.env (ios/ops/README.md, one-time setup)"
   say "Archiving and uploading build $NEW_BUILD to TestFlight"
   ARCHIVE="$WORK/PiGo Mobile.xcarchive"; rm -rf "$ARCHIVE" "$WORK/upload"
-  ( cd ios && xcodebuild archive -project PiDashboard.xcodeproj -scheme PiDashboard \
+  ( cd ios && xcodebuild archive -project PiGoMobile.xcodeproj -scheme PiGoMobile \
       -configuration Release -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
       -derivedDataPath "$WORK/DerivedData-archive" DEVELOPMENT_TEAM="$TEAM_ID" -allowProvisioningUpdates ) >"$OUT/archive.log" 2>&1 \
     || die "archive failed — see ios/ops/out/archive.log"

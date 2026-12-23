@@ -1,5 +1,5 @@
 import XCTest
-@testable import PiDashboard
+@testable import PiGoMobile
 
 final class ThemeTests: XCTestCase {
     private func defaults(_ value: String?) -> UserDefaults {

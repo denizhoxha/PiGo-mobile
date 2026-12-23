@@ -20,9 +20,9 @@ Everything app-related lives under `ios/`:
 
 ```
 ios/
-├── PiDashboard/          # the app (SwiftUI, iOS 17+)
-├── PiDashboardTests/     # unit tests
-├── PiDashboardUITests/   # UI tests (gate releases)
+├── PiGoMobile/          # the app (SwiftUI, iOS 17+)
+├── PiGoMobileTests/     # unit tests
+├── PiGoMobileUITests/   # UI tests (gate releases)
 ├── AppStore/             # store text, privacy policy, icons, screenshots, release notes
 ├── docs/                 # user guides (pairing, sessions) with screenshots
 ├── ops/                  # release pipeline: sync → assess → release → TestFlight → production
@@ -30,8 +30,8 @@ ios/
 └── README.md             # app details: features, build, pairing, protocol
 ```
 
-The app that ships is **PiGo Mobile** (**PiGo** on the Home Screen); the Xcode target/scheme
-keeps the historical monorepo name `PiDashboard` — a build label, not the product name.
+The app that ships is **PiGo Mobile** (**PiGo** on the Home Screen); the Xcode project/target/
+scheme is `PiGoMobile`.
 
 ## Build
 
@@ -41,13 +41,13 @@ Requirements: Xcode 15.3+ (iOS 17 SDK) and [XcodeGen](https://github.com/yonasko
 brew install xcodegen
 cd ios
 xcodegen generate
-open PiDashboard.xcodeproj
+open PiGoMobile.xcodeproj
 ```
 
 Tests:
 
 ```bash
-xcodebuild test -scheme PiDashboard -destination 'platform=iOS Simulator,name=iPhone 15'
+xcodebuild test -scheme PiGoMobile -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
 ```
 
 ## License
