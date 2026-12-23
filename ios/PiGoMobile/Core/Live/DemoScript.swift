@@ -167,9 +167,7 @@ enum DemoScript {
         // UI tests can slow the whole reply down (-PiDemoStreamRate <n>) so an
         // interaction has a wide window to happen mid-turn (issue #6): every
         // automation call costs seconds, while the reply streams in ~7.
-        let args = ProcessInfo.processInfo.arguments
-        let rate = max(1, args.firstIndex(of: "-PiDemoStreamRate")
-            .flatMap { args.indices.contains($0 + 1) ? Int(args[$0 + 1]) : nil } ?? 1)
+        let rate = Self.streamRate()
         func nap(_ ms: Int) async { try? await Task.sleep(for: .milliseconds(Double(ms) * Double(rate))) }
         func stream(_ full: String, step: Int = 2, every: Int = 30, _ make: (String) -> JSONValue) async {
             let words = full.split(separator: " ", omittingEmptySubsequences: false)
@@ -210,6 +208,20 @@ enum DemoScript {
         store.handle(assistant(sid, reply, thinking: think))
         store.handle(["type": "session_updated", "sessionId": .string(sid),
                       "updates": ["status": "idle", "currentTool": .null]])
+    }
+
+    /// The -PiDemoStreamRate multiplier for `streamReply`. A present-but-unparseable flag
+    /// is a test misconfiguration: trapping in debug turns "the suite silently ran at full
+    /// speed and the regression test flaked" into a five-second diagnosis.
+    private static func streamRate() -> Int {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-PiDemoStreamRate") else { return 1 }
+        let raw = args.indices.contains(i + 1) ? args[i + 1] : "<missing>"
+        guard let n = Int(raw), n >= 1 else {
+            assertionFailure("-PiDemoStreamRate expects an integer >= 1, got \(raw)")
+            return 1
+        }
+        return n
     }
 
     private static func spawn(_ message: JSONValue, in store: DashboardStore) {

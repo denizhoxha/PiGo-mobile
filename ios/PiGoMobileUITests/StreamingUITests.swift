@@ -164,10 +164,10 @@ final class StreamingUITests: XCTestCase {
                       "swiping away mid-turn releases the bottom anchor (issue #6)")
 
         // Let the whole turn finish at stream pace; the view must not snap back to the bottom.
-        let deadline = Date().addingTimeInterval(90)
-        while app.buttons["Stop"].exists, Date() < deadline { usleep(200_000) }
+        XCTAssertTrue(app.buttons["Stop"].waitForNonExistence(timeout: 90),
+                      "the turn ended (the Stop button went away)")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'so nothing really ran'"))
-            .firstMatch.exists, "the turn finished")
+            .firstMatch.exists, "the answer is shown")
         XCTAssertTrue(latest.exists, "the view stayed where the user left it while the turn streamed")
 
         // The arrow gives the bottom back.

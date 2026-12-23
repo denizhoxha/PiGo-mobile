@@ -15,6 +15,9 @@ struct ChatView: View {
     /// A programmatic scrollTo is in flight: while it moves the `bottomAnchor` id, that
     /// churn must not be mistaken for content drift (re-entry guard).
     @State private var pullingToBottom = false
+    /// Cancels the pending `pullingToBottom` reset: overlapping pulls debounce the window
+    /// instead of stacking fire-and-forget timers that reopen it mid-stream.
+    @State private var pullWindowReset: Task<Void, Never>?
     /// The row id sitting at the scroll view's bottom anchor — the ground truth for
     /// "am I at the latest message". "bottom" means yes, anything else means no.
     @State private var bottomAnchor: String? = "bottom"
@@ -38,19 +41,24 @@ struct ChatView: View {
     /// Programmatic scroll to the bottom. `.scrollPosition(id:)` owns the position, so the
     /// binding is what actually moves the view — setting it to the sentinel is the scroll.
     /// `proxy.scrollTo` stays as the correction for the open-at-latest path, where the binding
-    /// is already "bottom" and only the proxy can settle the lazy sentinel. `pullingToBottom`
-    /// marks the window in which our own scroll moves the `bottomAnchor` id, so
-    /// `onChange(of: bottomAnchor)` doesn't mistake that churn for content drift and fire
-    /// another scroll.
+    /// is already "bottom" and only the proxy can settle the lazy sentinel; when both fire in
+    /// the same tick the binding wins and the proxy scroll to the same target is a harmless
+    /// duplicate. `pullingToBottom` marks the window in which our own scroll moves the
+    /// `bottomAnchor` id, so `onChange(of: bottomAnchor)` doesn't mistake that churn for
+    /// content drift and fire another scroll.
     private func pullToBottom(_ proxy: ScrollViewProxy, animated: Bool = false) {
         pullingToBottom = true
+        pullWindowReset?.cancel()
+        pullWindowReset = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled { pullingToBottom = false }
+        }
         if animated {
             withAnimation { bottomAnchor = "bottom"; proxy.scrollTo("bottom", anchor: .bottom) }
         } else {
             bottomAnchor = "bottom"
             proxy.scrollTo("bottom", anchor: .bottom)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { pullingToBottom = false }
     }
 
     var body: some View {
@@ -138,6 +146,13 @@ struct ChatView: View {
                     // rubber-band nudge at the bottom): resume following.
                     followBottom = true
                 }
+                // Three ways a gesture settles: (a) back at the sentinel — the branch above
+                // resumes following; (b) past a row, a flick away whose deceleration ends
+                // there — followBottom stays false and the arrow offers the bottom; (c) at
+                // the sentinel but the binding has not settled yet — the branch above misses
+                // and `onChange(of: bottomAnchor)` resumes when the binding lands on "bottom".
+                // (a) and (c) verified by hand on the simulator: a small up-swipe at the bottom
+                // edge and a nudge back to the bottom both resume following.
             }
             // The id at the bottom anchor is the ground truth for "at the latest": it
             // tracks real scrolls, unlike the sentinel's appear/disappear.
