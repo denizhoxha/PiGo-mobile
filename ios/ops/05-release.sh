@@ -77,11 +77,12 @@ fi
 
 TESTFLIGHT="skipped (PI_TESTFLIGHT=0)"
 if [ "${PI_TESTFLIGHT:-1}" != 0 ]; then
+  [ -n "$TEAM_ID" ] || die "PI_TEAM_ID not set — add it to ~/.appstoreconnect/pigo.env (ios/ops/README.md, one-time setup)"
   say "Archiving and uploading build $NEW_BUILD to TestFlight"
   ARCHIVE="$WORK/PiGo Mobile.xcarchive"; rm -rf "$ARCHIVE" "$WORK/upload"
   ( cd ios && xcodebuild archive -project PiDashboard.xcodeproj -scheme PiDashboard \
       -configuration Release -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
-      -derivedDataPath "$WORK/DerivedData-archive" -allowProvisioningUpdates ) >"$OUT/archive.log" 2>&1 \
+      -derivedDataPath "$WORK/DerivedData-archive" DEVELOPMENT_TEAM="$TEAM_ID" -allowProvisioningUpdates ) >"$OUT/archive.log" 2>&1 \
     || die "archive failed — see ios/ops/out/archive.log"
   cat >"$WORK/upload.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

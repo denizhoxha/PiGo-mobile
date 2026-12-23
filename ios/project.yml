@@ -9,7 +9,7 @@ settings:
     SWIFT_VERSION: "5.10"
     MARKETING_VERSION: "1.0.12"
     CURRENT_PROJECT_VERSION: "14"
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: ""   # not committed — ops scripts pass PI_TEAM_ID; or pick it in Xcode
 targets:
   PiDashboard:
     type: application

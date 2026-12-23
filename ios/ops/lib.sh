@@ -17,7 +17,7 @@ FORK="${PI_FORK:-denizhoxha/PiGo-mobile}"
 UPSTREAM_REPO="${PI_UPSTREAM:-BlackBeltTechnology/pi-agent-dashboard}"   # the server the app talks to
 APP_BRANCH="main"           # PiGo Mobile — the default branch
 TAG_PREFIX="mobile-v"
-TEAM_ID="${PI_TEAM_ID:-}"   # Apple Developer team (signing + TestFlight)
+TEAM_ID="${PI_TEAM_ID:-}"             # Apple Developer team — set PI_TEAM_ID in ~/.appstoreconnect/pigo.env
 
 REPO="$(git rev-parse --show-toplevel)"
 OPS="$REPO/ios/ops"

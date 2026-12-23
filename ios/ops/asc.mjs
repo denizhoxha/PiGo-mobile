@@ -367,7 +367,7 @@ async function production(appId, version, buildNo, submit) {
   const rs = open[0] || (await post("/v1/reviewSubmissions", { data: { type: "reviewSubmissions", attributes: { platform: "IOS" }, relationships: { app: rel("apps", appId) } } })).data;
   await post("/v1/reviewSubmissionItems", { data: { type: "reviewSubmissionItems", relationships: { reviewSubmission: rel("reviewSubmissions", rs.id), appStoreVersion: rel("appStoreVersions", v.id) } } }, { allow: [409] });
   try { await patchAttrs("reviewSubmissions", rs.id, { submitted: true }); }
-  catch (e) { fail(`App Store submission refused: ${e.message}\nOne-time items Apple only lets you set in the web UI (App Privacy, EU trader status) are listed in ios/ops/README.md`); }
+  catch (e) { fail(`App Store submission refused: ${e.message}\nOne-time items Apple only lets you set in the web UI (App Privacy) are listed in ios/ops/README.md`); }
   out("APP_REVIEW", "WAITING_FOR_REVIEW — releases automatically after approval");
   console.log("RESULT: SUBMITTED");
 }

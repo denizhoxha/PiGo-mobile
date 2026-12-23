@@ -7,7 +7,8 @@ Store. Everything lives under `ios/`.
 ## Identity (do not change casually)
 
 - Bundle id: `com.gitrealm.pimobile` — must stay identical or App Store updates break
-- Apple team: `` (paid team; signing + TestFlight uploads)
+- Apple team: never committed — `PI_TEAM_ID` comes from `~/.appstoreconnect/pigo.env`
+  (signing + TestFlight uploads); `ios/project.yml` keeps `DEVELOPMENT_TEAM` empty on purpose
 - Version/build: `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `ios/project.yml`
 - Store text source of truth: `ios/AppStore/metadata.json` (pushed by `ios/ops/asc.mjs`)
 - The server lives in a separate project

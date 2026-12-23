@@ -29,8 +29,9 @@ The app talks to [pi-dashboard](https://github.com/BlackBeltTechnology/pi-agent-
 
 1. Install the tools: Xcode, plus `brew install xcodegen gh jq`.
 2. Log in: `gh auth login`. You need push rights to `denizhoxha/PiGo-mobile`.
-3. In Xcode, open Settings, then Accounts, and sign in with the Apple account of team
-   ``. Releases upload to TestFlight with it.
+3. In Xcode, open Settings, then Accounts, and sign in with the Apple account of your paid
+   developer team (the one whose Team ID you set as `PI_TEAM_ID` below). Releases upload to
+   TestFlight with it.
 4. At least one iPhone simulator and one iPad simulator must be installed. To choose
    another, set `PI_SIM="iPhone 18 Pro"` / `PI_SIM_IPAD="iPad Pro 13-inch (M5)"`.
 5. **App Store Connect API key.** Steps `06` and `07` and `asc.mjs` use it.
@@ -41,15 +42,15 @@ The app talks to [pi-dashboard](https://github.com/BlackBeltTechnology/pi-agent-
       ASC_KEY_ID=ABC123XYZ9            # "Key ID" column
       ASC_ISSUER_ID=69a6de7e-...        # "Issuer ID" above the key list
       ASC_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_ABC123XYZ9.p8
+      PI_TEAM_ID=ABC123XYZ9             # developer.apple.com → Membership → Team ID (signing + uploads)
       REVIEW_CONTACT_FIRST=Deniz        # App Review + TestFlight contact
       REVIEW_CONTACT_LAST=Hoxha
       REVIEW_CONTACT_EMAIL=you@example.com
       REVIEW_CONTACT_PHONE=+43...
       ```
    4. Check it with `node ios/ops/asc.mjs check`. It should print `APP_NAME=PiGo Mobile` and `RESULT: OK`.
-6. **Two things Apple only lets you set on its website** (once, before the first App Store submission):
+6. **One thing Apple only lets you set on its website** (once, before the first App Store submission):
    - **App Privacy:** PiGo Mobile, then App Privacy, then Get Started. Answer "No, we do not collect data from this app", then Publish.
-   - **EU trader status:** Business, then Agreements, then Digital Services Act. Declare yourself a non-trader for a free hobby app, or a trader.
 
 ## Cutting a release
 
@@ -101,7 +102,6 @@ price (Free), availability (every country except `excludeTerritories` — China 
 an ICP filing), the age rating, and attaches the build. With `--submit` it goes to App
 Review; the app releases automatically after approval.
 
-- Until the EU trader status (Digital Services Act) is declared, add `--exclude-eu`.
 - A version still **waiting** for review can be swapped for a newer build with
   `--replace-in-review` (never used on a version Apple has started reviewing).
 - `node ios/ops/asc.mjs status` shows every build, the review states and the tester links.
