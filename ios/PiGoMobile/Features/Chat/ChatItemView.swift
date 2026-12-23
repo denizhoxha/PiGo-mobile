@@ -343,10 +343,14 @@ struct AssistantBlock: View {
 
 /// The model's reasoning. Folded by default; while it streams it shows in a small box of a
 /// fixed height that stays on its newest line (the chat never moves with it), and folds again
-/// by itself once it is complete — unless it was opened by hand.
+/// by itself once it is complete — unless it was opened by hand. The header works while the
+/// thought streams too: the tap flips the block, and the hand choice sticks (issue #7).
 struct ThinkingView: View {
     let message: AssistantMessage
-    @State private var openedByHand = false
+    /// `nil` until the first tap — until then the automatic rules decide (open while the
+    /// thought streams, folded otherwise). A tap records the state the person chose, and it
+    /// sticks until the next tap, streaming or not.
+    @State private var manualOpen: Bool?
     @State private var contentHeight: CGFloat = 0
     @Environment(\.displayPrefs) private var prefs
 
@@ -359,10 +363,11 @@ struct ThinkingView: View {
     var body: some View {
         // "Keep reasoning open until turn ends" keeps it open while the answer streams too.
         let live = message.streaming && (message.text.isEmpty || prefs.bool("keepReasoningOpenUntilTurnEnds"))
-        let open = openedByHand || live
+        // A hand tap wins over the automatic rules — including while the thought streams.
+        let open = manualOpen ?? live
         VStack(alignment: .leading, spacing: 8) {
             Button {
-                withChatMotion(prefs) { openedByHand.toggle() }
+                withChatMotion(prefs) { manualOpen = !open }
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "sparkle").font(.caption)
