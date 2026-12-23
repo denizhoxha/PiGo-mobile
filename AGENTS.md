@@ -1,8 +1,9 @@
 # PiGo Mobile — agent notes
 
-Native SwiftUI iOS client for the pi-dashboard server. The app is **PiGo Mobile** (Home Screen
-name **PiGo**); the Xcode target is still `PiDashboard` because that is what ships to the App
-Store. Everything lives under `ios/`.
+Native SwiftUI iOS client for the pi-dashboard server. The app that ships is **PiGo Mobile**
+(Home Screen name **PiGo**); the Xcode target/scheme keeps the historical name `PiDashboard`
+from the monorepo the app was born in — a build-system label only, never the product name.
+Everything lives under `ios/`.
 
 ## Identity (do not change casually)
 

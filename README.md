@@ -30,8 +30,8 @@ ios/
 └── README.md             # app details: features, build, pairing, protocol
 ```
 
-The internal target is still named `PiDashboard` (that is what ships); the app is
-**PiGo Mobile** in-app and **PiGo** on the Home Screen.
+The app that ships is **PiGo Mobile** (**PiGo** on the Home Screen); the Xcode target/scheme
+keeps the historical monorepo name `PiDashboard` — a build label, not the product name.
 
 ## Build
 
