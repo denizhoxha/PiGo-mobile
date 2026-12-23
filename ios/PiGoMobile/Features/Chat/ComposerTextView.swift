@@ -24,6 +24,7 @@ struct ComposerTextView: UIViewRepresentable {
         v.isScrollEnabled = false
         v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         v.accessibilityIdentifier = "composer"
+        v.installDoneAccessory()
         v.onReturn = { [weak v] in
             guard let v else { return }
             context.coordinator.parent.text = v.text   // authoritative, not the binding's last copy
@@ -91,6 +92,31 @@ final class ReturnAwareTextView: UITextView {
 
     func updatePlaceholder() { placeholderLabel.isHidden = !text.isEmpty }
 
+    /// The keyboard accessory with a Done button: the standard way to give up focus and hide
+    /// the keyboard (issue #5). The on-screen Return inserts a line by design — in the smart and
+    /// the plain composer alike — so Done is the only on-keyboard dismissal in either mode;
+    /// installing it for every composer is deliberate, not a side effect.
+    func installDoneAccessory() {
+        let bar = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: 44))
+        let done = UIButton(type: .system)
+        done.setTitle("Done", for: .normal)
+        done.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+        done.tintColor = UIColor(Theme.accent)
+        done.accessibilityIdentifier = "composer-done"
+        done.addTarget(self, action: #selector(doneTapped), for: .touchUpInside)
+        done.translatesAutoresizingMaskIntoConstraints = false
+        bar.addSubview(done)
+        NSLayoutConstraint.activate([
+            done.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -16),
+            done.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+        ])
+        inputAccessoryView = bar
+    }
+
+    @objc private func doneTapped() {
+        resignFirstResponder()
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         placeholderLabel.frame = CGRect(x: textContainerInset.left, y: textContainerInset.top,
@@ -128,5 +154,15 @@ final class ReturnAwareTextView: UITextView {
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         if swallowedReturn { swallowedReturn = false; return }
         super.pressesEnded(presses, with: event)
+    }
+}
+
+/// Gives up the focus of whichever text field is first responder, by sending
+/// `resignFirstResponder` up the responder chain — the SwiftUI-side counterpart of
+/// `UIView.endEditing(true)`. Used by the transcript's tap-to-dismiss (issue #5).
+enum ComposerKeyboard {
+    static func dismiss() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                        to: nil, from: nil, for: nil)
     }
 }

@@ -89,6 +89,20 @@ final class StreamingUITests: XCTestCase {
         XCTAssertEqual(composer.value as? String, "next", "typing continues without tapping the field")
     }
 
+    /// Issue #5: focus can be given up without dragging the keyboard away — tapping the
+    /// transcript releases the composer. (The keyboard's own Done button is covered by
+    /// ComposerTextViewTests; the headless simulator never shows a keyboard.)
+    func testTappingTheTranscriptReleasesComposerFocus() {
+        send("Ship the whole sentence please")
+        let bubble = app.staticTexts["Ship the whole sentence please"].firstMatch
+        XCTAssertTrue(bubble.waitForExistence(timeout: 5), "the sent message is in the transcript")
+        XCTAssertTrue(composer.hasKeyboardFocusValue, "focus is kept after sending")
+        bubble.tap()
+        let deadline = Date().addingTimeInterval(3)
+        while composer.hasKeyboardFocusValue, Date() < deadline { usleep(100_000) }
+        XCTAssertFalse(composer.hasKeyboardFocusValue, "tapping the transcript gives up focus")
+    }
+
     /// A long thought streams in a box of fixed height (the chat doesn't keep moving), folds by
     /// itself when done, and the finished turn leaves the answer on screen (no blank view).
     func testLiveThoughtIsCappedFoldsWhenDoneAndAnswerStaysOnScreen() {
