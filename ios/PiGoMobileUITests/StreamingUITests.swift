@@ -137,6 +137,56 @@ final class StreamingUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["thought-body"].exists)
     }
 
+    /// Issue #7: the toggle works while the thought streams — tapping "Thinking…" folds the
+    /// live box, tapping again opens it (the tap was a no-op until the thought finished). The
+    /// release-notes session holds a thought that streams and never finishes, so every step
+    /// here is deterministic; the hand choice also sticks while the thought keeps streaming.
+    func testThinkingHeaderTogglesWhileTheThoughtStreams() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-PiDemo", "-PiOpen", "demo-release-notes"]
+        app.launch()
+
+        let toggle = app.buttons["thought-toggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "the live thought shows its header")
+        let body = app.descendants(matching: .any)["thought-body"].firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 5), "a streaming thought is open")
+
+        toggle.tap()
+        XCTAssertTrue(body.waitForNonExistence(timeout: 3), "tapping the header folds the streaming thought (issue #7)")
+        toggle.tap()
+        XCTAssertTrue(body.waitForExistence(timeout: 3), "tapping again opens it again")
+        sleep(1)
+        XCTAssertTrue(body.exists, "the hand choice sticks while the thought streams")
+    }
+
+    /// Issue #7 at the pace of the issue itself: a fresh reply streams a growing thought, and
+    /// the header tap folds it and opens it again mid-stream — the box grows while it streams,
+    /// which is what made the tap miss in manual reproduction. Quarter speed gives a wide window.
+    func testThinkingHeaderCollapsesAGrowingThoughtMidStream() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-PiDemo", "-PiOpen", "demo-dark-mode", "-PiDemoStreamRate", "4"]
+        app.launch()
+
+        let composer = app.textViews["composer"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 10), "composer")
+        composer.tap()
+        composer.typeText("Tell me about this project")
+        app.buttons["send"].tap()
+
+        // The session already holds a finished "Thought"; the live one is still labelled
+        // "Thinking…". It streams for ~10 s at quarter speed — a wide window for the tap.
+        let toggle = app.buttons.matching(identifier: "thought-toggle")
+            .matching(NSPredicate(format: "label CONTAINS 'Thinking'")).firstMatch
+        let body = app.descendants(matching: .any)["thought-body"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "the live thought header shows")
+        XCTAssertTrue(body.waitForExistence(timeout: 5), "the live thought is open while it streams")
+
+        toggle.tap()
+        XCTAssertTrue(body.waitForNonExistence(timeout: 3), "tapping the header folds the streaming thought (issue #7)")
+        toggle.tap()
+        XCTAssertTrue(body.waitForExistence(timeout: 3), "tapping again opens it again")
+    }
+
     /// Issue #6: scrolling up while the reply streams must move the transcript and keep it
     /// there — the streaming deltas must not yank the view back to the bottom. The view stays
     /// put until the scroll-to-latest arrow asks for the bottom again. The reply streams at a
