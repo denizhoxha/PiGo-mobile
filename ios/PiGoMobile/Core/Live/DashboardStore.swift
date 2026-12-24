@@ -316,7 +316,24 @@ final class DashboardStore {
         return (a.badgeDate ?? .distantPast) > (b.badgeDate ?? .distantPast)
     }
 
-    var attentionCount: Int { sessions.values.filter { $0.needsInput || ($0.unread && !$0.hidden) }.count }
+    /// Sessions actually blocked on the user — an unanswered question or a
+    /// file-access permission (the web dashboard's "needs you" rollup). A
+    /// finished turn is not blocked: it belongs to `reviewCount` (issue #15).
+    /// Hidden/archived sessions are excluded — the list doesn't render them, so
+    /// counting one would advertise an unreachable target.
+    var needsYouCount: Int {
+        sessions.values.filter { !$0.hidden && !$0.archived && $0.needsInput }.count
+    }
+
+    /// Unread sessions worth a look but not blocked on you — a turn that ended
+    /// or crashed while you were away (the web dashboard's "To review"). Working
+    /// sessions are excluded: there is nothing to review until they settle.
+    var reviewCount: Int {
+        sessions.values.filter { s in
+            s.unread && !s.hidden && !s.archived && !s.needsInput
+                && s.status != .streaming && !s.resuming && !s.compacting
+        }.count
+    }
     var liveCount: Int { sessions.values.filter(\.isLive).count }
 
     func transcript(_ id: String) -> TranscriptReducer { transcripts[id] ?? TranscriptReducer() }

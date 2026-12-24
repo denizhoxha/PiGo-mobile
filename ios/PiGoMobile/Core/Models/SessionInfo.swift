@@ -102,8 +102,19 @@ struct SessionInfo: Identifiable, Hashable, Sendable {
         return min(1, t / w)
     }
 
-    /// "Needs you" = the agent is blocked on an `ask_user` style prompt.
-    var needsInput: Bool { currentTool == "ask_user" || (unread && unreadReason == "input") }
+    /// The agent waits for the user to allow a file access (upstream
+    /// `awaitingFileAccess`): a chat-routed ask that never sets `currentTool`.
+    var awaitingFileAccess: Bool { raw["awaitingFileAccess"]?.bool ?? false }
+
+    /// "Needs you" = a LIVE session blocked on an `ask_user` style prompt or a
+    /// file-access permission (mirrors upstream `isChatRoutedAskUser`). Ended
+    /// sessions never need you — `currentTool` can linger after the end. The
+    /// `unreadReason == "input"` bit is deliberately not part of this: it stays
+    /// set until the session is viewed, so a resolved ask would keep the chip
+    /// lit (issue #15).
+    var needsInput: Bool {
+        status != .ended && (currentTool == "ask_user" || awaitingFileAccess)
+    }
     var isLive: Bool { status != .ended }
 
     mutating func merge(_ updates: [String: JSONValue]) {

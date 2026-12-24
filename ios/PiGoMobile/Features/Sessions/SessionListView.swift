@@ -16,7 +16,7 @@ struct SessionListView: View {
         List(selection: $selection) {
             Section {
                 if store.connection.isConnected {
-                    SummaryStrip(live: store.liveCount, attention: store.attentionCount)
+                    SummaryStrip(live: store.liveCount, needsYou: store.needsYouCount, review: store.reviewCount)
                 } else {
                     ConnectionBanner(state: store.connection) { store.reconnectNow() }
                 }
@@ -159,16 +159,21 @@ private extension View {
     }
 }
 
-/// "Connected" line with live / needs-attention counts.
+/// "Connected" line: what runs, what is blocked on you, what waits to be
+/// reviewed. A finished turn is a review item, not "needs you" (issue #15).
 struct SummaryStrip: View {
     let live: Int
-    let attention: Int
+    let needsYou: Int
+    let review: Int
 
     var body: some View {
         HStack(spacing: 8) {
             Chip(icon: "circle.fill", text: "\(live) live", tint: Theme.ok)
-            if attention > 0 {
-                Chip(icon: "bell.fill", text: "\(attention) need\(attention == 1 ? "s" : "") you", tint: Theme.needsYou)
+            if needsYou > 0 {
+                Chip(icon: "bell.fill", text: "\(needsYou) need\(needsYou == 1 ? "s" : "") you", tint: Theme.needsYou)
+            }
+            if review > 0 {
+                Chip(icon: "eye", text: "\(review) to review", tint: Theme.unread)
             }
             Spacer()
         }
