@@ -57,7 +57,11 @@ say "Building simulator app (Release)"
     -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath "$WORK/DerivedData-release" CODE_SIGNING_ALLOWED=NO ) >"$OUT/release-build.log" 2>&1 \
   || abandon "release build failed — see ios/ops/out/release-build.log"
-APP="$(ls -d "$WORK"/DerivedData-release/Build/Products/Release-iphonesimulator/*.app | head -1)"
+APP="$WORK/DerivedData-release/Build/Products/Release-iphonesimulator/PiGoMobile.app"
+# Exact product name on purpose: stale derived data can hold an old, differently
+# named product (PiDashboard.app from before the rename), and `*.app | head -1`
+# would silently zip that one into the release asset instead.
+[ -d "$APP" ] || abandon "built app not found at $APP"
 ZIP="$OUT/PiMobile-${VER}-simulator.zip"
 rm -f "$ZIP"; ditto -c -k --keepParent "$APP" "$ZIP"
 
