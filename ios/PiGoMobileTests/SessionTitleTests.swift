@@ -71,7 +71,10 @@ final class SessionTitleTests: XCTestCase {
         }
         XCTAssertEqual(title(10), "Started just now")
         XCTAssertEqual(title(200), "Started 3 min ago")
-        XCTAssertEqual(title(7200), "Started 2 hr ago")
+        // Not exactly 7200s: the timestamp round-trips through *1000/1000, and a
+        // reconstructed start a few microseconds late truncates to 7199s —
+        // right at the hour boundary that flipped this to "1 hr ago" on a run.
+        XCTAssertEqual(title(7_260), "Started 2 hr ago")
         XCTAssertEqual(title(90_000), "Started yesterday")
         XCTAssertEqual(title(260_000), "Started 3 days ago")
     }

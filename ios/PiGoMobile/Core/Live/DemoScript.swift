@@ -16,7 +16,7 @@ enum DemoScript {
 
     private static func session(_ id: String, cwd: String, status: String, name: String, branch: String,
                                 cost: Double, context: Double, agoSeconds: Double,
-                                tool: String? = nil) -> JSONValue {
+                                tool: String? = nil, unreadReason: String? = nil) -> JSONValue {
         var o: [String: JSONValue] = [
             "id": .string(id), "cwd": .string(cwd), "status": .string(status), "name": .string(name),
             "model": "anthropic/claude-sonnet-4-5", "thinkingLevel": "medium", "gitBranch": .string(branch),
@@ -25,6 +25,11 @@ enum DemoScript {
             "tokensOut": 6_100, "piVersion": "demo",
         ]
         if let tool { o["currentTool"] = .string(tool) }
+        if let unreadReason {
+            o["unread"] = .bool(true)
+            o["unreadReason"] = .string(unreadReason)
+            o["unreadAt"] = ms(agoSeconds)
+        }
         return .object(o)
     }
 
@@ -63,7 +68,7 @@ enum DemoScript {
         let done = "demo-dark-mode", running = "demo-flaky-test", asking = "demo-release-notes", ended = "demo-rate-limit"
         store.handle(["type": "sessions_snapshot", "sessions": [
             session(done, cwd: webProject, status: "idle", name: "Add dark mode", branch: "feature/dark-mode",
-                    cost: 0.42, context: 0.18, agoSeconds: 120),
+                    cost: 0.42, context: 0.18, agoSeconds: 120, unreadReason: "turn_end"),
             session(running, cwd: webProject, status: "streaming", name: "Fix flaky login test", branch: "fix/login-test",
                     cost: 0.17, context: 0.09, agoSeconds: 4, tool: "bash"),
             session(asking, cwd: apiProject, status: "idle", name: "Release notes", branch: "main",
@@ -152,6 +157,11 @@ enum DemoScript {
             store.handle(["type": "prompt_dismiss", "sessionId": .string(sid), "promptId": message["promptId"] ?? .null])
             store.handle(["type": "session_updated", "sessionId": .string(sid), "updates": ["currentTool": .null]])
             store.handle(assistant(sid, "Got it — release notes for **\(answer)**:\n\n- Dark mode\n- Faster sign-in\n- Rate-limited public API"))
+        case "session_view":
+            // Like the real server: opening a session clears its unread bit.
+            if store.sessions[sid]?.unread == true {
+                store.handle(["type": "session_updated", "sessionId": .string(sid), "updates": ["unread": false]])
+            }
         case "abort", "force_kill":
             store.handle(event(sid, "agent_end", [:]))
             store.handle(["type": "session_updated", "sessionId": .string(sid),

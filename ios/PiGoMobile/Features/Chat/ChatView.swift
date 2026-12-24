@@ -398,7 +398,7 @@ struct ChatView: View {
 
     private var statusColor: Color {
         guard let s = session else { return .secondary }
-        if s.needsInput { return Theme.needsYou }
+        if store.isBlocked(s) { return Theme.needsYou }
         switch s.status {
         case .streaming: return Theme.working
         case .active, .idle: return Theme.ok
