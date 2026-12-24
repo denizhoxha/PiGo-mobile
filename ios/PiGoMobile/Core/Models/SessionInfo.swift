@@ -48,13 +48,54 @@ struct SessionInfo: Identifiable, Hashable, Sendable {
 
     var processCount: Int { raw["processes"]?.array?.count ?? 0 }
 
+    /// What the session is called in the list, the chat header and search.
+    ///
+    /// Never the git branch and never the folder name: sessions share both, so
+    /// parallel work on one branch rendered four identical rows (issue #16). When
+    /// the server has not named the session yet, the first user message is the
+    /// only thing that tells sessions apart — and if even that is missing, the
+    /// fallback says *when* the session started, which is per-session.
     var displayTitle: String {
         if let n = name, !n.isEmpty { return n }
-        if let f = firstMessage, !f.isEmpty { return String(f.prefix(80)) }
-        return folderName
+        if let t = Self.snippet(of: firstMessage) { return t }
+        return startedTitle
+    }
+
+    /// "3 min ago"-style label, unique enough to tell two unnamed sessions apart.
+    /// The real start time when there is one — `badgeDate` is last activity (or the end
+    /// time), and relabelling that as "started" would lie and collide recently-active
+    /// sessions again; the badge beside the row already shows that timestamp.
+    var startedTitle: String {
+        guard let start = startedAt ?? badgeDate else { return folderName }
+        let seconds = Int(Date().timeIntervalSince(start))
+        if seconds < 60 { return "Started just now" }
+        let minutes = seconds / 60
+        if minutes < 60 { return "Started \(minutes) min ago" }
+        let hours = minutes / 60
+        if hours < 24 { return "Started \(hours) hr ago" }
+        let days = hours / 24
+        return days == 1 ? "Started yesterday" : "Started \(days) days ago"
     }
 
     var folderName: String { (cwd as NSString).lastPathComponent }
+
+    /// A one-line preview of `text`, whitespace collapsed and cut on a word
+    /// boundary with an ellipsis instead of mid-word.
+    static func snippet(of text: String?, limit: Int = 80) -> String? {
+        guard let text else { return nil }
+        let words = text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).map(String.init)
+        guard !words.isEmpty else { return nil }
+        var line = ""
+        for w in words {
+            let candidate = line.isEmpty ? w : line + " " + w
+            if candidate.count > limit {
+                // A single very long word still needs *some* title.
+                return line.isEmpty ? String(w.prefix(limit)) + "…" : line + "…"
+            }
+            line = candidate
+        }
+        return line
+    }
 
     var contextFraction: Double? {
         guard let t = contextTokens, let w = contextWindow, w > 0 else { return nil }

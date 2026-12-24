@@ -90,8 +90,8 @@ final class StreamingUITests: XCTestCase {
     }
 
     /// Issue #5: focus can be given up without dragging the keyboard away — tapping the
-    /// transcript releases the composer. (The keyboard's own Done button is covered by
-    /// ComposerTextViewTests; the headless simulator never shows a keyboard.)
+    /// transcript releases the composer. (The keyboard's Done accessory was removed by
+    /// issue #14; the headless simulator never shows a keyboard anyway.)
     func testTappingTheTranscriptReleasesComposerFocus() {
         send("Ship the whole sentence please")
         let bubble = app.staticTexts["Ship the whole sentence please"].firstMatch
@@ -216,13 +216,17 @@ final class StreamingUITests: XCTestCase {
         // Let the whole turn finish at stream pace; the view must not snap back to the bottom.
         XCTAssertTrue(app.buttons["Stop"].waitForNonExistence(timeout: 90),
                       "the turn ended (the Stop button went away)")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'so nothing really ran'"))
-            .firstMatch.exists, "the answer is shown")
         XCTAssertTrue(latest.exists, "the view stayed where the user left it while the turn streamed")
 
-        // The arrow gives the bottom back.
+        // The arrow gives the bottom back. The answer is checked only once the view is back at
+        // the bottom: while the view stays put mid-turn, the answer can rest outside the lazy
+        // stack's materialized window — rendered, but absent from the accessibility tree, where
+        // XCUITest cannot see it. (An immediate `.exists` here passed or failed with the
+        // keyboard accessory's incidental 44pt of layout, not with the app's behaviour — #14.)
         latest.tap()
         XCTAssertTrue(latest.waitForNonExistence(timeout: 8), "following the latest resumes")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'so nothing really ran'"))
+            .firstMatch.waitForExistence(timeout: 5), "the answer is shown once at the bottom")
     }
 
 
