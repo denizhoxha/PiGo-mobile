@@ -52,8 +52,7 @@ xcodebuild test -scheme PiGoMobile -destination 'platform=iOS Simulator,name=iPh
 
 ## License
 
-[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) — MIT-style terms for everyone except
-Anthropic, PBC. See [the-shop/mitnc](https://github.com/the-shop/mitnc) for the rationale.
+[MIT License](LICENSE)
 
 Built on the protocol of pi-dashboard by BlackBelt Technology and its contributors (MIT).
 PiGo Mobile is an independent, free app and is not affiliated with Apple.
