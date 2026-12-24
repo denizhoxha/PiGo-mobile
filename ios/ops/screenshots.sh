@@ -19,7 +19,12 @@ xcodebuild build -project PiGoMobile.xcodeproj -scheme PiGoMobile -configuration
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$WORK/DerivedData-shots" >"$OUT/shots-build.log" 2>&1 \
   || die "simulator build failed — see ios/ops/out/shots-build.log"
-APP="$(ls -d "$WORK"/DerivedData-shots/Build/Products/Debug-iphonesimulator/*.app | head -1)"
+APP="$WORK/DerivedData-shots/Build/Products/Debug-iphonesimulator/PiGoMobile.app"
+# Exact product name on purpose: stale derived data can hold an old, differently
+# named product (PiDashboard.app from before the rename), and `*.app | head -1`
+# would silently install that one instead — the 1.0.17 shots were retaken
+# because of exactly that.
+[ -d "$APP" ] || die "built app not found at $APP"
 
 udid_of() {
   xcrun simctl list devices available -j \
