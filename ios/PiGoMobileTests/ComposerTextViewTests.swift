@@ -86,18 +86,8 @@ final class ComposerTextViewTests: XCTestCase {
         _ = window
     }
 
-    /// Issue #5: the Done button on the keyboard accessory gives up focus.
-    func testDoneButtonResignsFirstResponder() throws {
-        let box = Box()
-        let (window, field) = try host(box)
-        let done = try XCTUnwrap(findButton(in: field.inputAccessoryView), "accessory carries a Done button")
-        XCTAssertEqual(done.title(for: .normal), "Done")
-        done.sendActions(for: .touchUpInside)
-        settle()
-        XCTAssertFalse(field.isFirstResponder, "Done dismisses the field")
-        _ = window
-    }
-
+    /// Issue #5: the keyboard's Done accessory was removed by issue #14; dismissal now rests
+    /// on the transcript's tap gesture and scroll-to-dismiss.
     /// The transcript's tap-to-dismiss gesture calls ComposerKeyboard.dismiss(), which sends
     /// `resignFirstResponder` up the responder chain; that action has to reach the field.
     func testKeyboardDismissActionReachesTheFocusedField() throws {
@@ -107,12 +97,5 @@ final class ComposerTextViewTests: XCTestCase {
         settle()
         XCTAssertFalse(field.isFirstResponder, "the responder-chain action dismisses the field")
         _ = window
-    }
-
-    private func findButton(in v: UIView?) -> UIButton? {
-        guard let v else { return nil }
-        if let b = v as? UIButton { return b }
-        for s in v.subviews { if let b = findButton(in: s) { return b } }
-        return nil
     }
 }

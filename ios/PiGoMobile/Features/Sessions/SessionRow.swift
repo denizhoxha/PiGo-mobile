@@ -8,12 +8,10 @@ struct SessionRow: View {
 
     private var needsYou: Bool { pendingPrompts > 0 || session.needsInput }
 
-    /// Unnamed sessions fall back to the folder name, which the section header
-    /// already shows — the branch tells them apart better.
-    private var branchIsTitle: Bool {
-        session.displayTitle == session.folderName && !(session.gitBranch ?? "").isEmpty
-    }
-    private var title: String { branchIsTitle ? session.gitBranch ?? "" : session.displayTitle }
+    /// `displayTitle` is per-session by construction (name → first message → start
+    /// time). The branch is deliberately *not* a fallback: sessions on one branch
+    /// are the common case and shared branches made every row look alike (#16).
+    private var title: String { session.displayTitle }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -51,7 +49,7 @@ struct SessionRow: View {
             if session.cost > 0 {
                 Text(String(format: "$%.2f", session.cost))
             }
-            if let b = session.gitBranch, !branchIsTitle {
+            if let b = session.gitBranch {
                 Label(b, systemImage: "arrow.triangle.branch").lineLimit(1)
             }
             Spacer(minLength: 0)
