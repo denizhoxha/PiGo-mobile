@@ -2,11 +2,11 @@ import SwiftUI
 
 struct SessionRow: View {
     let session: SessionInfo
-    var pendingPrompts: Int = 0
+    /// From `DashboardStore.isBlocked` — the one predicate the strip's bell,
+    /// the folder dots and this row share, so they can never disagree.
+    var needsYou: Bool = false
     var selected: Bool = false
     var showContext: Bool = true
-
-    private var needsYou: Bool { pendingPrompts > 0 || session.needsInput }
 
     /// `displayTitle` is per-session by construction (name → first message → start
     /// time). The branch is deliberately *not* a fallback: sessions on one branch

@@ -271,9 +271,10 @@ final class DashboardStore {
         var id: String { cwd }
         let cwd: String
         let sessions: [SessionInfo]
+        /// Something in the folder rings for the user (see `isBlocked`).
+        let needsYou: Bool
         var name: String { (cwd as NSString).lastPathComponent }
         var liveCount: Int { sessions.filter(\.isLive).count }
-        var needsYou: Bool { sessions.contains(where: \.needsInput) }
     }
 
     /// Sessions grouped by folder. Folders with live work first, then by recency.
@@ -294,7 +295,8 @@ final class DashboardStore {
             // Hidden folders stay out unless searched for or holding the open session.
             !q.isEmpty || list.contains { $0.id == keeping } || !isHidden(cwd, sessions: list)
         }.map { cwd, list in
-            FolderGroup(cwd: cwd, sessions: list.sorted(by: Self.sessionOrder))
+            FolderGroup(cwd: cwd, sessions: list.sorted(by: sessionOrder),
+                        needsYou: list.contains { isBlocked($0) })
         }.sorted { a, b in
             if (a.liveCount > 0) != (b.liveCount > 0) { return a.liveCount > 0 }
             let da = a.sessions.first?.badgeDate ?? .distantPast
@@ -303,9 +305,9 @@ final class DashboardStore {
         }
     }
 
-    private static func sessionOrder(_ a: SessionInfo, _ b: SessionInfo) -> Bool {
+    private func sessionOrder(_ a: SessionInfo, _ b: SessionInfo) -> Bool {
         func rank(_ s: SessionInfo) -> Int {
-            if s.needsInput { return 0 }
+            if isBlocked(s) { return 0 }
             switch s.status {
             case .streaming: return 1
             case .active, .idle: return 2
@@ -316,21 +318,35 @@ final class DashboardStore {
         return (a.badgeDate ?? .distantPast) > (b.badgeDate ?? .distantPast)
     }
 
+    /// A session that rings for the user: this device holds an unanswered
+    /// interactive prompt for it, or the server says it is blocked on an ask
+    /// (`ask_user` / file access). One predicate for the strip's bell, the
+    /// folder dots and every row, so the surfaces can never disagree (review
+    /// on #19).
+    func isBlocked(_ session: SessionInfo) -> Bool {
+        !(prompts[session.id] ?? []).isEmpty || session.needsInput
+    }
+
     /// Sessions actually blocked on the user — an unanswered question or a
     /// file-access permission (the web dashboard's "needs you" rollup). A
     /// finished turn is not blocked: it belongs to `reviewCount` (issue #15).
     /// Hidden/archived sessions are excluded — the list doesn't render them, so
-    /// counting one would advertise an unreachable target.
+    /// counting one would advertise an unreachable target. Deliberate edge:
+    /// the session being viewed stays rendered even when hidden, so its row can
+    /// ring while the chip skips it.
     var needsYouCount: Int {
-        sessions.values.filter { !$0.hidden && !$0.archived && $0.needsInput }.count
+        sessions.values.filter { !$0.hidden && !$0.archived && isBlocked($0) }.count
     }
 
     /// Unread sessions worth a look but not blocked on you — a turn that ended
-    /// or crashed while you were away (the web dashboard's "To review"). Working
-    /// sessions are excluded: there is nothing to review until they settle.
+    /// or crashed while you were away (the web dashboard's "To review").
+    /// Working sessions are excluded: there is nothing to review until they
+    /// settle. `.active` is NOT working — upstream treats it as an inert
+    /// resting state like `idle` (see `reconcileAgentLiveness`) — so an active
+    /// session carrying a stale unread bit still belongs here.
     var reviewCount: Int {
         sessions.values.filter { s in
-            s.unread && !s.hidden && !s.archived && !s.needsInput
+            s.unread && !s.hidden && !s.archived && !isBlocked(s)
                 && s.status != .streaming && !s.resuming && !s.compacting
         }.count
     }

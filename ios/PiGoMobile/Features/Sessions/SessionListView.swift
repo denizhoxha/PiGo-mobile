@@ -33,7 +33,7 @@ struct SessionListView: View {
                     }
                     if !collapsed.contains(folder.cwd) {
                         ForEach(folder.sessions) { s in
-                            SessionRow(session: s, pendingPrompts: store.pendingPrompts(s.id).count,
+                            SessionRow(session: s, needsYou: store.isBlocked(s),
                                        selected: selection == s.id,
                                        showContext: store.displayPrefs(s.id).bool("contextUsageBar"))
                                 .tag(s.id)
@@ -173,7 +173,7 @@ struct SummaryStrip: View {
                 Chip(icon: "bell.fill", text: "\(needsYou) need\(needsYou == 1 ? "s" : "") you", tint: Theme.needsYou)
             }
             if review > 0 {
-                Chip(icon: "eye", text: "\(review) to review", tint: Theme.unread)
+                Chip(icon: "tray", text: "\(review) to review", tint: Theme.unread)
             }
             Spacer()
         }
